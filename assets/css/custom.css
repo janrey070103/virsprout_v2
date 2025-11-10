@@ -1,0 +1,163 @@
+/* VirSprout V2 Custom Styles */
+
+:root {
+    --primary-color: #4CAF50;
+    --secondary-color: #2196F3;
+    --danger-color: #f44336;
+    --text-color: #333;
+    --border-color: #ddd;
+    --bg-light: #f9f9f9;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Arial', sans-serif;
+    color: var(--text-color);
+    line-height: 1.6;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+.btn {
+    display: inline-block;
+    padding: 10px 20px;
+    text-decoration: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.btn-primary {
+    background-color: var(--primary-color);
+    color: white;
+}
+
+.btn-secondary {
+    background-color: var(--secondary-color);
+    color: white;
+}
+
+.auth-container {
+    max-width: 400px;
+    margin: 50px auto;
+    padding: 30px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+.main-content {
+    padding: 20px;
+}
+
+.admin-sidebar, .user-sidebar {
+    width: 250px;
+    background-color: var(--bg-light);
+    padding: 20px;
+    min-height: 100vh;
+}
+
+.admin-sidebar nav ul, .user-sidebar nav ul {
+    list-style: none;
+}
+
+.admin-sidebar nav ul li, .user-sidebar nav ul li {
+    margin-bottom: 10px;
+}
+
+.admin-sidebar nav ul li a, .user-sidebar nav ul li a {
+    text-decoration: none;
+    color: var(--text-color);
+    display: block;
+    padding: 10px;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
+
+.admin-sidebar nav ul li a:hover, .user-sidebar nav ul li a:hover {
+    background-color: var(--primary-color);
+    color: white;
+}
+
+/* Admin Sidebar Styles */
+.admin-layout {
+    height: 100vh;
+    overflow: hidden;
+}
+
+#admin-sidebar {
+    position: relative;
+    transition: transform 0.3s ease;
+}
+
+/* Ensure sidebar is always visible on desktop */
+@media (min-width: 1024px) {
+    #admin-sidebar {
+        transform: translateX(0) !important;
+    }
+}
+
+/* Mobile sidebar hidden by default */
+@media (max-width: 1023px) {
+    #admin-sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        height: 100vh;
+        z-index: 50;
+        transform: translateX(-100%);
+    }
+    
+    #admin-sidebar.show {
+        transform: translateX(0);
+        box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
+    }
+}
+
+/* Sidebar overlay for mobile */
+#sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 40;
+}
+
+#sidebar-overlay.show {
+    display: block;
+}
+
+/* Active menu item highlight */
+#admin-sidebar nav a.active {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-left: 4px solid white;
+}
+
+/* Toast animation */
+@keyframes slide-in {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.animate-slide-in {
+    animation: slide-in 0.3s ease-out;
+}
+
+/* Smooth scrolling */
+html {
+    scroll-behavior: smooth;
+}
