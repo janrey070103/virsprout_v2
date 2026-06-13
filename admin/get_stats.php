@@ -20,7 +20,7 @@ try {
     $stmt = $pdo->query(
         "SELECT category, SUM(target_qty - current_qty) as needed
          FROM resource_needs 
-         WHERE archived = 0 AND status = 'active' AND (target_qty - current_qty) > 0
+         WHERE archived = 0 AND status = 'active' AND category IS NOT NULL AND (target_qty - current_qty) > 0
          GROUP BY category"
     );
     $resourceNeedsData = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -28,26 +28,34 @@ try {
     // 3. Volunteer Count by Event (count actual people including org members)
     $stmt = $pdo->query(
         "SELECT e.title, 
-                SUM(CASE 
-                    WHEN v.volunteer_type = 'organization' THEN COALESCE(v.num_members, 1)
-                    ELSE 1
-                END) as count
+                COALESCE(SUM(CASE 
+                    WHEN v.id IS NOT NULL AND v.volunteer_type = 'organization' THEN COALESCE(v.num_members, 1)
+                    WHEN v.id IS NOT NULL AND v.volunteer_type = 'individual' THEN 1
+                    ELSE 0
+                END), 0) as volunteer_count
          FROM events e
          LEFT JOIN volunteers v ON e.id = v.event_id AND v.status = 'approved'
          WHERE e.archived = 0 AND e.status != 'cancelled'
          GROUP BY e.id, e.title
-         HAVING count > 0
-         ORDER BY count DESC
-         LIMIT 8"
+         ORDER BY volunteer_count DESC
+         LIMIT 10"
     );
-    $volunteersByEvent = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // Convert to key-pair array and ensure we only include events with volunteers
+    $volunteersByEvent = [];
+    foreach ($result as $row) {
+        if ($row['volunteer_count'] > 0) {
+            $volunteersByEvent[$row['title']] = (int)$row['volunteer_count'];
+        }
+    }
     
     // 4. Event Status Overview
     $stmt = $pdo->query(
         "SELECT 
             SUM(CASE WHEN status = 'upcoming' THEN 1 ELSE 0 END) as upcoming,
             SUM(CASE WHEN status = 'ongoing' THEN 1 ELSE 0 END) as ongoing,
-            SUM(CASE WHEN status = 'finished' THEN 1 ELSE 0 END) as finished,
+            SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
             SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as cancelled
          FROM events
          WHERE archived = 0"
@@ -75,7 +83,7 @@ try {
         'eventStatus' => [
             'upcoming' => (int)$eventStatus['upcoming'],
             'ongoing' => (int)$eventStatus['ongoing'],
-            'finished' => (int)$eventStatus['finished'],
+            'completed' => (int)$eventStatus['completed'],
             'cancelled' => (int)$eventStatus['cancelled']
         ],
         'donationTypes' => [
@@ -94,7 +102,7 @@ try {
         'inKind' => [],
         'resourceNeeds' => [],
         'volunteersByEvent' => [],
-        'eventStatus' => ['upcoming' => 0, 'ongoing' => 0, 'finished' => 0, 'cancelled' => 0],
+        'eventStatus' => ['upcoming' => 0, 'ongoing' => 0, 'completed' => 0, 'cancelled' => 0],
         'donationTypes' => ['in_kind' => 0, 'resource' => 0, 'financial' => 0, 'anonymous' => 0]
     ]);
 }

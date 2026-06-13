@@ -9,12 +9,12 @@ $success = $_SESSION['donate_success'] ?? '';
 $error = $_SESSION['donate_error'] ?? '';
 unset($_SESSION['donate_success'], $_SESSION['donate_error']);
 
-// Fetch active resource needs
+// Fetch active resource needs (exclude completed ones where current_qty >= target_qty)
 try {
     $stmt = $pdo->prepare(
         "SELECT id, title, category, description, target_qty, current_qty, deadline, status 
          FROM resource_needs 
-         WHERE archived = 0 AND status = 'active'
+         WHERE archived = 0 AND status = 'active' AND current_qty < target_qty
          ORDER BY created_at DESC"
     );
     $stmt->execute();
@@ -22,6 +22,17 @@ try {
 } catch (PDOException $e) {
     error_log("Resource needs fetch error: " . $e->getMessage());
     $resource_needs = [];
+}
+
+// Fetch active payment methods
+try {
+    $stmt = $pdo->query(
+        "SELECT * FROM payment_methods WHERE is_active = 1 ORDER BY method_type, method_name"
+    );
+    $payment_methods = $stmt->fetchAll();
+} catch (PDOException $e) {
+    error_log("Payment methods fetch error: " . $e->getMessage());
+    $payment_methods = [];
 }
 
 include '../templates/header.php';
@@ -88,7 +99,7 @@ include '../templates/nav_user.php';
                     
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-cube text-accent"></i> Item Name
+                            <i class="fa-solid fa-cube text-accent"></i> Item Name <span class="text-red-500">*</span>
                         </label>
                         <input type="text" 
                                name="item_name" 
@@ -100,7 +111,7 @@ include '../templates/nav_user.php';
                     
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-tag text-accent"></i> Category
+                            <i class="fa-solid fa-tag text-accent"></i> Category <span class="text-red-500">*</span>
                         </label>
                         <select name="category" 
                                 id="category" 
@@ -121,7 +132,7 @@ include '../templates/nav_user.php';
                     <!-- Food Type Field (ONLY for Food & Beverages) -->
                     <div class="mb-4 hidden" id="food_type_container">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-utensils text-accent"></i> Food Type
+                            <i class="fa-solid fa-utensils text-accent"></i> Food Type <span class="text-red-500">*</span>
                         </label>
                         <select name="food_type" 
                                 id="food_type"
@@ -139,7 +150,7 @@ include '../templates/nav_user.php';
                     <!-- Custom Category Field (ONLY for Others) -->
                     <div class="mb-4 hidden" id="custom_category_container">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-pen text-accent"></i> Custom Category
+                            <i class="fa-solid fa-pen text-accent"></i> Custom Category <span class="text-red-500">*</span>
                         </label>
                         <input type="text" 
                                name="custom_category" 
@@ -155,7 +166,7 @@ include '../templates/nav_user.php';
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label class="block text-slate-700 font-semibold mb-2">
-                                <i class="fa-solid fa-hashtag text-accent"></i> Quantity
+                                <i class="fa-solid fa-hashtag text-accent"></i> Quantity <span class="text-red-500">*</span>
                             </label>
                             <input type="number" 
                                    name="quantity" 
@@ -167,7 +178,7 @@ include '../templates/nav_user.php';
                         
                         <div>
                             <label class="block text-slate-700 font-semibold mb-2">
-                                <i class="fa-solid fa-balance-scale text-accent"></i> Unit of Measurement
+                                <i class="fa-solid fa-balance-scale text-accent"></i> Unit of Measurement <span class="text-red-500">*</span>
                             </label>
                             <select name="unit_of_measurement" 
                                     required
@@ -191,6 +202,35 @@ include '../templates/nav_user.php';
                         </div>
                     </div>
                     
+                    <!-- Delivery Method -->
+                    <div class="mb-4">
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-truck text-accent"></i> Delivery Method <span class="text-red-500">*</span>
+                        </label>
+                        <select name="request_type" 
+                                id="inkind_request_type" 
+                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition"
+                                required>
+                            <option value="drop-off">Drop-off (I'll bring to center)</option>
+                            <option value="pick-up">Pick-up (Collect from my location)</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Pick-up Address Field (Initially Hidden) -->
+                    <div id="inkind_pickup_field" class="mb-4 hidden">
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-location-dot text-orange-600"></i> Pick-up Address <span class="text-red-500">*</span>
+                        </label>
+                        <textarea name="pickup_address" 
+                                  id="inkind_pickup_address"
+                                  placeholder="Enter your complete address for collection..." 
+                                  rows="3"
+                                  class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition"></textarea>
+                        <p class="text-xs text-slate-500 mt-1">
+                            <i class="fa-solid fa-info-circle"></i> Our team will collect the donation from this address
+                        </p>
+                    </div>
+                    
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
                             <i class="fa-solid fa-calendar-days text-accent"></i> Preferred Date (Optional)
@@ -202,6 +242,22 @@ include '../templates/nav_user.php';
                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
                         <p class="text-xs text-slate-500 mt-1">
                             <i class="fa-solid fa-info-circle"></i> Select your preferred date for drop-off or pick-up (must be today or later)
+                        </p>
+                    </div>
+                    
+                    <!-- Expiry Date Field (For perishable categories: Food, Hygiene Kits, Medicine) -->
+                    <div class="mb-4 hidden" id="expiry_date_container">
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-clock-rotate-left text-red-500"></i> Expiry Date <span class="text-red-500">*</span>
+                        </label>
+                        <input type="date" 
+                               name="expiry_date" 
+                               id="expiry_date"
+                               disabled
+                               min="<?php echo date('Y-m-d'); ?>"
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent transition">
+                        <p class="text-xs text-slate-500 mt-1">
+                            <i class="fa-solid fa-exclamation-triangle text-amber-500"></i> Required for perishable items. This helps us prioritize distribution before expiry.
                         </p>
                     </div>
                     
@@ -241,11 +297,70 @@ include '../templates/nav_user.php';
                                     ? min(100, ($need['current_qty'] / $need['target_qty']) * 100) 
                                     : 0;
                                 $remaining = $need['target_qty'] - $need['current_qty'];
+                                
+                                // Dynamic deadline status logic
+                                $deadline_status = null;
+                                $is_urgent = false;
+                                $is_low_priority = false;
+                                
+                                if ($need['deadline'] && $need['deadline'] !== '0000-00-00') {
+                                    $deadline_timestamp = strtotime($need['deadline']);
+                                    $current_timestamp = time();
+                                    $days_until_deadline = ceil(($deadline_timestamp - $current_timestamp) / (60 * 60 * 24));
+                                    
+                                    // Only apply status to future deadlines
+                                    if ($days_until_deadline > 0) {
+                                        if ($days_until_deadline <= 7) {
+                                            // Urgent: 1 week or less
+                                            $deadline_status = 'urgent';
+                                            $is_urgent = true;
+                                        } elseif ($days_until_deadline > 7 && $days_until_deadline <= 30) {
+                                            // Low Priority: 7 days to 30 days
+                                            $deadline_status = 'low';
+                                            $is_low_priority = true;
+                                        }
+                                        // No status for deadlines > 30 days
+                                    }
+                                }
+                                
+                                $is_completed = $percentage >= 100;
                             ?>
-                            <div class="bg-gradient-to-br from-green-50 to-white p-6 rounded-lg shadow-md border border-green-100 hover:shadow-lg transition">
-                                <h3 class="text-lg font-bold text-slate-800 mb-2">
-                                    <i class="fa-solid fa-bullseye text-success"></i> <?php echo htmlspecialchars($need['title']); ?>
-                                </h3>
+                            <div class="bg-gradient-to-br from-green-50 to-white p-6 rounded-lg shadow-md border border-green-100 hover:shadow-lg transition <?php echo $is_urgent && !$is_completed ? 'border-l-4 border-orange-500' : ''; ?>">
+                                <div class="flex items-start justify-between mb-3">
+                                    <h3 class="text-lg font-bold text-slate-800">
+                                        <i class="fa-solid fa-bullseye text-success"></i> <?php echo htmlspecialchars($need['title']); ?>
+                                    </h3>
+                                    
+                                    <?php if ($is_completed): ?>
+                                        <span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                                            <i class="fa-solid fa-check-circle"></i> Completed
+                                        </span>
+                                    <?php elseif ($is_urgent): ?>
+                                        <span class="px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
+                                            <i class="fa-solid fa-exclamation-triangle"></i> Urgent
+                                        </span>
+                                    <?php elseif ($is_low_priority): ?>
+                                        <span class="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                                            <i class="fa-solid fa-info-circle"></i> Low Priority
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                
+                                <?php if ($need['deadline'] && $need['deadline'] !== '0000-00-00'): ?>
+                                    <div class="mb-3">
+                                        <span class="inline-flex items-center gap-1 text-sm <?php echo $is_urgent ? 'text-orange-600 font-semibold' : 'text-slate-600'; ?>">
+                                            <i class="fa-solid fa-calendar"></i>
+                                            <span>Deadline: <?php echo date('M d, Y', strtotime($need['deadline'])); ?></span>
+                                        </span>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="mb-3">
+                                        <span class="inline-flex items-center gap-1 text-sm text-slate-400">
+                                            <i class="fa-solid fa-infinity"></i>
+                                            <span>No deadline</span>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
                                 
                                 <?php if (!empty($need['category'])): ?>
                                     <div class="mb-3">
@@ -309,22 +424,6 @@ include '../templates/nav_user.php';
                                         </p>
                                     </div>
                                     
-                                    <!-- Preferred Date -->
-                                    <div>
-                                        <label class="block text-slate-700 font-semibold mb-2 text-sm">
-                                            <i class="fa-solid fa-calendar-days text-success"></i> Preferred Date
-                                        </label>
-                                        <input type="date" 
-                                               name="preferred_date" 
-                                               min="<?php echo date('Y-m-d'); ?>"
-                                               max="<?php echo $need['deadline']; ?>"
-                                               required
-                                               class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-success text-sm">
-                                        <p class="text-xs text-slate-500 mt-1">
-                                            <i class="fa-solid fa-info-circle"></i> Must be before deadline: <?php echo date('M d, Y', strtotime($need['deadline'])); ?>
-                                        </p>
-                                    </div>
-                                    
                                     <!-- Request Type Selection -->
                                     <div>
                                         <label class="block text-slate-700 font-semibold mb-2 text-sm">
@@ -352,6 +451,30 @@ include '../templates/nav_user.php';
                                         <p class="text-xs text-slate-500 mt-1">
                                             <i class="fa-solid fa-info-circle"></i> Our team will collect from this address
                                         </p>
+                                    </div>
+                                    
+                                    <!-- Preferred Date -->
+                                    <div>
+                                        <label class="block text-slate-700 font-semibold mb-2 text-sm">
+                                            <i class="fa-solid fa-calendar-days text-success"></i> Preferred Date
+                                        </label>
+                                        <input type="date" 
+                                               name="preferred_date" 
+                                               min="<?php echo date('Y-m-d'); ?>"
+                                               <?php if ($need['deadline'] && $need['deadline'] !== '0000-00-00'): ?>
+                                               max="<?php echo $need['deadline']; ?>"
+                                               <?php endif; ?>
+                                               required
+                                               class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-success text-sm">
+                                        <?php if ($need['deadline'] && $need['deadline'] !== '0000-00-00'): ?>
+                                            <p class="text-xs text-slate-500 mt-1">
+                                                <i class="fa-solid fa-info-circle"></i> Must be before deadline: <?php echo date('M d, Y', strtotime($need['deadline'])); ?>
+                                            </p>
+                                        <?php else: ?>
+                                            <p class="text-xs text-slate-500 mt-1">
+                                                <i class="fa-solid fa-info-circle"></i> Select your preferred donation date
+                                            </p>
+                                        <?php endif; ?>
                                     </div>
                                     
                                     <!-- Submit Button -->
@@ -395,38 +518,99 @@ include '../templates/nav_user.php';
                 
                 <form method="POST" action="modules/donate_action.php" enctype="multipart/form-data" id="financialForm" class="bg-gradient-to-br from-green-50 to-white p-6 rounded-lg shadow-md border border-green-100">
                     <input type="hidden" name="donation_type" value="financial">
-                    <input type="hidden" name="mode_of_payment" value="UnionBank">
+                    <input type="hidden" name="mode_of_payment" id="selected_payment_method">
+                    <input type="hidden" name="payment_method_id" id="selected_payment_id">
                     
-                    <!-- UnionBank Payment Details -->
+                    <!-- Payment Method Selection -->
                     <div class="mb-6">
-                        <div class="bg-gradient-to-br from-orange-50 to-orange-100 border-2 border-orange-300 rounded-lg p-5 shadow-sm">
-                            <h4 class="font-bold text-orange-900 mb-3 flex items-center gap-2">
-                                <i class="fa-solid fa-building-columns text-2xl"></i> UnionBank Payment Details
-                            </h4>
-                            <div class="bg-white rounded-lg p-4 mb-3">
-                                <p class="text-sm text-slate-700 mb-2">
-                                    <strong class="text-orange-800">Account Name:</strong> Virlanie FAITH, Inc.
-                                </p>
-                                <p class="text-sm text-slate-700 mb-2">
-                                    <strong class="text-orange-800">Account Number:</strong> 000210033290
-                                </p>
-                                <p class="text-sm text-slate-700 mb-2">
-                                    <strong class="text-orange-800">Branch:</strong> Mandalagan Branch
-                                </p>
-                                <p class="text-sm text-slate-700">
-                                    <strong class="text-orange-800">Swift Code:</strong> UBPHPHMM
+                        <label class="block text-slate-700 font-semibold mb-3">
+                            <i class="fa-solid fa-wallet text-success"></i> Select Payment Method <span class="text-red-500">*</span>
+                        </label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <?php 
+                            $bank_methods = array_filter($payment_methods, fn($pm) => $pm['method_type'] === 'bank');
+                            $gcash_methods = array_filter($payment_methods, fn($pm) => $pm['method_type'] === 'gcash');
+                            
+                            foreach ($payment_methods as $pm): 
+                            ?>
+                                <label class="relative cursor-pointer">
+                                    <input type="radio" 
+                                           name="payment_method_radio" 
+                                           value="<?php echo $pm['id']; ?>" 
+                                           data-type="<?php echo $pm['method_type']; ?>"
+                                           data-name="<?php echo htmlspecialchars($pm['method_name']); ?>"
+                                           required
+                                           onchange="showPaymentDetails(<?php echo $pm['id']; ?>)"
+                                           class="peer sr-only">
+                                    <div class="border-2 border-slate-300 rounded-lg p-4 text-center peer-checked:border-success peer-checked:bg-green-50 transition hover:border-success">
+                                        <?php if ($pm['method_type'] === 'bank'): ?>
+                                            <i class="fa-solid fa-building-columns text-3xl text-slate-600 peer-checked:text-success mb-2"></i>
+                                            <p class="font-semibold text-slate-700"><?php echo htmlspecialchars($pm['method_name']); ?></p>
+                                            <p class="text-xs text-slate-500">Bank Transfer</p>
+                                        <?php else: ?>
+                                            <i class="fa-solid fa-mobile-screen-button text-3xl text-slate-600 peer-checked:text-success mb-2"></i>
+                                            <p class="font-semibold text-slate-700"><?php echo htmlspecialchars($pm['method_name']); ?></p>
+                                            <p class="text-xs text-slate-500">E-Wallet</p>
+                                        <?php endif; ?>
+                                    </div>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php if (empty($payment_methods)): ?>
+                            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mt-4">
+                                <p class="text-sm text-yellow-800">
+                                    <i class="fa-solid fa-exclamation-triangle"></i> No payment methods available. Please contact the administrator.
                                 </p>
                             </div>
-                            <p class="text-xs text-orange-700 flex items-start gap-2">
-                                <i class="fa-solid fa-info-circle mt-0.5"></i>
-                                <span>Please transfer to the account above, then fill out the form below with your donation details and proof of payment.</span>
-                            </p>
-                        </div>
+                        <?php endif; ?>
                     </div>
+                    
+                    <!-- Payment Details (Dynamic) -->
+                    <?php foreach ($payment_methods as $pm): ?>
+                        <div id="payment_details_<?php echo $pm['id']; ?>" class="payment-details hidden mb-6">
+                            <div class="bg-gradient-to-br from-<?php echo $pm['method_type'] === 'bank' ? 'orange' : 'blue'; ?>-50 to-<?php echo $pm['method_type'] === 'bank' ? 'orange' : 'blue'; ?>-100 border-2 border-<?php echo $pm['method_type'] === 'bank' ? 'orange' : 'blue'; ?>-300 rounded-lg p-5 shadow-sm">
+                                <h4 class="font-bold text-<?php echo $pm['method_type'] === 'bank' ? 'orange' : 'blue'; ?>-900 mb-3 flex items-center gap-2">
+                                    <i class="fa-solid fa-<?php echo $pm['method_type'] === 'bank' ? 'building-columns' : 'mobile-screen-button'; ?> text-2xl"></i>
+                                    <?php echo htmlspecialchars($pm['method_name']); ?> Payment Details
+                                </h4>
+                                <div class="bg-white rounded-lg p-4 mb-3">
+                                    <?php if ($pm['method_type'] === 'bank'): ?>
+                                        <p class="text-sm text-slate-700 mb-2">
+                                            <strong class="text-orange-800">Account Name:</strong> <?php echo htmlspecialchars($pm['account_name']); ?>
+                                        </p>
+                                        <p class="text-sm text-slate-700 mb-2">
+                                            <strong class="text-orange-800">Account Number:</strong> <?php echo htmlspecialchars($pm['account_number']); ?>
+                                        </p>
+                                        <?php if ($pm['branch_name']): ?>
+                                            <p class="text-sm text-slate-700 mb-2">
+                                                <strong class="text-orange-800">Branch:</strong> <?php echo htmlspecialchars($pm['branch_name']); ?>
+                                            </p>
+                                        <?php endif; ?>
+                                        <?php if ($pm['swift_code']): ?>
+                                            <p class="text-sm text-slate-700">
+                                                <strong class="text-orange-800">Swift Code:</strong> <?php echo htmlspecialchars($pm['swift_code']); ?>
+                                            </p>
+                                        <?php endif; ?>
+                                    <?php else: // GCash ?>
+                                        <p class="text-sm text-slate-700 mb-2">
+                                            <strong class="text-blue-800">Account Name:</strong> <?php echo htmlspecialchars($pm['gcash_name']); ?>
+                                        </p>
+                                        <p class="text-sm text-slate-700">
+                                            <strong class="text-blue-800">Phone Number:</strong> <?php echo htmlspecialchars($pm['gcash_number']); ?>
+                                        </p>
+                                    <?php endif; ?>
+                                </div>
+                                <p class="text-xs text-<?php echo $pm['method_type'] === 'bank' ? 'orange' : 'blue'; ?>-700 flex items-start gap-2">
+                                    <i class="fa-solid fa-info-circle mt-0.5"></i>
+                                    <span>Please transfer to the account above, then fill out the form below with your donation details and proof of payment.</span>
+                                </p>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
                     
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-peso-sign text-success"></i> Amount Donated (PHP)
+                            <i class="fa-solid fa-peso-sign text-success"></i> Amount Donated (PHP) <span class="text-red-500">*</span>
                         </label>
                         <input type="number" 
                                name="amount" 
@@ -439,7 +623,7 @@ include '../templates/nav_user.php';
                     
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-hashtag text-success"></i> Transaction/Reference Number
+                            <i class="fa-solid fa-hashtag text-success"></i> Transaction/Reference Number <span class="text-red-500">*</span>
                         </label>
                         <input type="text" 
                                name="transaction_id" 
@@ -453,7 +637,7 @@ include '../templates/nav_user.php';
                     
                     <div class="mb-6">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-image text-success"></i> Proof of Payment
+                            <i class="fa-solid fa-image text-success"></i> Proof of Payment <span class="text-red-500">*</span>
                         </label>
                         <input type="file" 
                                name="proof_image" 
@@ -491,7 +675,7 @@ include '../templates/nav_user.php';
                     
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-cube text-slate-600"></i> Item Name
+                            <i class="fa-solid fa-cube text-slate-600"></i> Item Name <span class="text-red-500">*</span>
                         </label>
                         <input type="text" 
                                name="item_name" 
@@ -503,7 +687,7 @@ include '../templates/nav_user.php';
                     
                     <div class="mb-4">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-tag text-slate-600"></i> Category
+                            <i class="fa-solid fa-tag text-slate-600"></i> Category <span class="text-red-500">*</span>
                         </label>
                         <select name="category" 
                                 id="anon_category" 
@@ -524,7 +708,7 @@ include '../templates/nav_user.php';
                     <!-- Food Type Field (ONLY for Food & Beverages) -->
                     <div class="mb-4 hidden" id="anon_food_type_container">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-utensils text-slate-600"></i> Food Type
+                            <i class="fa-solid fa-utensils text-slate-600"></i> Food Type <span class="text-red-500">*</span>
                         </label>
                         <select name="food_type" 
                                 id="anon_food_type"
@@ -542,7 +726,7 @@ include '../templates/nav_user.php';
                     <!-- Custom Category Field (ONLY for Others) -->
                     <div class="mb-4 hidden" id="anon_custom_category_container">
                         <label class="block text-slate-700 font-semibold mb-2">
-                            <i class="fa-solid fa-pen text-slate-600"></i> Custom Category
+                            <i class="fa-solid fa-pen text-slate-600"></i> Custom Category <span class="text-red-500">*</span>
                         </label>
                         <input type="text" 
                                name="custom_category" 
@@ -558,7 +742,7 @@ include '../templates/nav_user.php';
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label class="block text-slate-700 font-semibold mb-2">
-                                <i class="fa-solid fa-hashtag text-slate-600"></i> Quantity
+                                <i class="fa-solid fa-hashtag text-slate-600"></i> Quantity <span class="text-red-500">*</span>
                             </label>
                             <input type="number" 
                                    name="quantity" 
@@ -570,7 +754,7 @@ include '../templates/nav_user.php';
                         
                         <div>
                             <label class="block text-slate-700 font-semibold mb-2">
-                                <i class="fa-solid fa-balance-scale text-slate-600"></i> Unit of Measurement
+                                <i class="fa-solid fa-balance-scale text-slate-600"></i> Unit of Measurement <span class="text-red-500">*</span>
                             </label>
                             <select name="unit_of_measurement" 
                                     required
@@ -605,6 +789,51 @@ include '../templates/nav_user.php';
                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent transition">
                         <p class="text-xs text-slate-500 mt-1">
                             <i class="fa-solid fa-info-circle"></i> Select your preferred date for drop-off or pick-up (must be today or later)
+                        </p>
+                    </div>
+                    
+                    <!-- Expiry Date Field (For perishable categories: Food, Hygiene Kits, Medicine) -->
+                    <div class="mb-4 hidden" id="anon_expiry_date_container">
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-clock-rotate-left text-red-500"></i> Expiry Date <span class="text-red-500">*</span>
+                        </label>
+                        <input type="date" 
+                               name="expiry_date" 
+                               id="anon_expiry_date"
+                               disabled
+                               min="<?php echo date('Y-m-d'); ?>"
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent transition">
+                        <p class="text-xs text-slate-500 mt-1">
+                            <i class="fa-solid fa-exclamation-triangle text-amber-500"></i> Required for perishable items. This helps us prioritize distribution before expiry.
+                        </p>
+                    </div>
+                    
+                    <!-- Delivery Method -->
+                    <div class="mb-4">
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-truck text-slate-600"></i> Delivery Method <span class="text-red-500">*</span>
+                        </label>
+                        <select name="request_type" 
+                                id="anon_request_type" 
+                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent transition"
+                                required>
+                            <option value="drop-off">Drop-off (I'll bring to center)</option>
+                            <option value="pick-up">Pick-up (Collect from my location)</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Pick-up Address Field (Initially Hidden) -->
+                    <div id="anon_pickup_field" class="mb-4 hidden">
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-location-dot text-orange-600"></i> Pick-up Address <span class="text-red-500">*</span>
+                        </label>
+                        <textarea name="pickup_address" 
+                                  id="anon_pickup_address"
+                                  placeholder="Enter your complete address for collection..." 
+                                  rows="3"
+                                  class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent transition"></textarea>
+                        <p class="text-xs text-slate-500 mt-1">
+                            <i class="fa-solid fa-info-circle"></i> Our team will collect the donation from this address
                         </p>
                     </div>
                     
@@ -677,29 +906,80 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     });
 });
 
+// Show payment details based on selected payment method
+function showPaymentDetails(methodId) {
+    // Hide all payment details
+    document.querySelectorAll('.payment-details').forEach(detail => {
+        detail.classList.add('hidden');
+    });
+    
+    // Show selected payment details
+    const selectedDetails = document.getElementById('payment_details_' + methodId);
+    if (selectedDetails) {
+        selectedDetails.classList.remove('hidden');
+    }
+    
+    // Get the radio button to extract data attributes
+    const radioBtn = document.querySelector('input[name="payment_method_radio"][value="' + methodId + '"]');
+    if (radioBtn) {
+        const methodName = radioBtn.getAttribute('data-name');
+        
+        // Update hidden fields
+        document.getElementById('selected_payment_method').value = methodName;
+        document.getElementById('selected_payment_id').value = methodId;
+    }
+}
+
+// In-Kind Form: Delivery method toggle
+const inKindRequestType = document.getElementById('inkind_request_type');
+const inKindPickupField = document.getElementById('inkind_pickup_field');
+const inKindPickupAddress = document.getElementById('inkind_pickup_address');
+
+if (inKindRequestType) {
+    inKindRequestType.addEventListener('change', function() {
+        if (this.value === 'pick-up') {
+            inKindPickupField.classList.remove('hidden');
+            inKindPickupAddress.required = true;
+        } else {
+            inKindPickupField.classList.add('hidden');
+            inKindPickupAddress.required = false;
+            inKindPickupAddress.value = '';
+        }
+    });
+}
+
 // In-Kind Form: Category-based field toggling
 const categorySelect = document.getElementById('category');
 const foodTypeContainer = document.getElementById('food_type_container');
 const customCategoryContainer = document.getElementById('custom_category_container');
+const expiryDateContainer = document.getElementById('expiry_date_container');
 const foodTypeInput = document.getElementById('food_type');
 const customCategoryInput = document.getElementById('custom_category');
+const expiryDateInput = document.getElementById('expiry_date');
 const inKindForm = document.getElementById('inKindForm');
+
+// Categories that require expiry date (perishable items)
+const perishableCategories = ['Food', 'Hygiene Kits', 'Medicine'];
 
 if (categorySelect) {
     categorySelect.addEventListener('change', function() {
         const selectedCategory = this.value;
         
-        // Hide both containers by default
+        // Hide all conditional containers by default
         foodTypeContainer.classList.add('hidden');
         customCategoryContainer.classList.add('hidden');
+        expiryDateContainer.classList.add('hidden');
         
-        // Disable and clear both fields
+        // Disable and clear all conditional fields
         foodTypeInput.disabled = true;
         customCategoryInput.disabled = true;
+        expiryDateInput.disabled = true;
         foodTypeInput.removeAttribute('required');
         customCategoryInput.removeAttribute('required');
+        expiryDateInput.removeAttribute('required');
         foodTypeInput.value = '';
         customCategoryInput.value = '';
+        expiryDateInput.value = '';
         
         // Show appropriate field based on category
         if (selectedCategory === 'Food') {
@@ -713,7 +993,13 @@ if (categorySelect) {
             customCategoryInput.disabled = false;
             customCategoryInput.setAttribute('required', 'required');
         }
-        // All other categories (Clothes, Hygiene Kits, School Supplies, Medicine, Electronics, Furniture) = NO sub-category field
+        
+        // Show expiry date for perishable categories
+        if (perishableCategories.includes(selectedCategory)) {
+            expiryDateContainer.classList.remove('hidden');
+            expiryDateInput.disabled = false;
+            expiryDateInput.setAttribute('required', 'required');
+        }
     });
     
     // Handle form submission
@@ -738,33 +1024,69 @@ if (categorySelect) {
                     return false;
                 }
             }
+            
+            // Validate Expiry Date for perishable categories
+            if (perishableCategories.includes(selectedCategory)) {
+                if (!expiryDateInput.value || expiryDateInput.value.trim() === '') {
+                    e.preventDefault();
+                    alert('Please enter the Expiry Date for this perishable item');
+                    return false;
+                }
+            }
         });
     }
+}
+
+// Anonymous Form: Delivery method toggle
+const anonRequestType = document.getElementById('anon_request_type');
+const anonPickupField = document.getElementById('anon_pickup_field');
+const anonPickupAddress = document.getElementById('anon_pickup_address');
+
+if (anonRequestType) {
+    anonRequestType.addEventListener('change', function() {
+        if (this.value === 'pick-up') {
+            anonPickupField.classList.remove('hidden');
+            anonPickupAddress.required = true;
+        } else {
+            anonPickupField.classList.add('hidden');
+            anonPickupAddress.required = false;
+            anonPickupAddress.value = '';
+        }
+    });
 }
 
 // Anonymous Form: Category-based field toggling
 const anonCategorySelect = document.getElementById('anon_category');
 const anonFoodTypeContainer = document.getElementById('anon_food_type_container');
 const anonCustomCategoryContainer = document.getElementById('anon_custom_category_container');
+const anonExpiryDateContainer = document.getElementById('anon_expiry_date_container');
 const anonFoodTypeInput = document.getElementById('anon_food_type');
 const anonCustomCategoryInput = document.getElementById('anon_custom_category');
+const anonExpiryDateInput = document.getElementById('anon_expiry_date');
 const anonymousForm = document.getElementById('anonymousForm');
+
+// Categories that require expiry date (perishable items) - for anonymous form
+const anonPerishableCategories = ['Food', 'Hygiene Kits', 'Medicine'];
 
 if (anonCategorySelect) {
     anonCategorySelect.addEventListener('change', function() {
         const selectedCategory = this.value;
         
-        // Hide both containers by default
+        // Hide all conditional containers by default
         anonFoodTypeContainer.classList.add('hidden');
         anonCustomCategoryContainer.classList.add('hidden');
+        anonExpiryDateContainer.classList.add('hidden');
         
-        // Disable and clear both fields
+        // Disable and clear all conditional fields
         anonFoodTypeInput.disabled = true;
         anonCustomCategoryInput.disabled = true;
+        anonExpiryDateInput.disabled = true;
         anonFoodTypeInput.removeAttribute('required');
         anonCustomCategoryInput.removeAttribute('required');
+        anonExpiryDateInput.removeAttribute('required');
         anonFoodTypeInput.value = '';
         anonCustomCategoryInput.value = '';
+        anonExpiryDateInput.value = '';
         
         // Show appropriate field based on category
         if (selectedCategory === 'Food') {
@@ -777,6 +1099,13 @@ if (anonCategorySelect) {
             anonCustomCategoryContainer.classList.remove('hidden');
             anonCustomCategoryInput.disabled = false;
             anonCustomCategoryInput.setAttribute('required', 'required');
+        }
+        
+        // Show expiry date for perishable categories
+        if (anonPerishableCategories.includes(selectedCategory)) {
+            anonExpiryDateContainer.classList.remove('hidden');
+            anonExpiryDateInput.disabled = false;
+            anonExpiryDateInput.setAttribute('required', 'required');
         }
     });
     
@@ -799,6 +1128,15 @@ if (anonCategorySelect) {
                 if (!anonCustomCategoryInput.value || anonCustomCategoryInput.value.trim() === '') {
                     e.preventDefault();
                     alert('Please enter a Custom Category');
+                    return false;
+                }
+            }
+            
+            // Validate Expiry Date for perishable categories
+            if (anonPerishableCategories.includes(selectedCategory)) {
+                if (!anonExpiryDateInput.value || anonExpiryDateInput.value.trim() === '') {
+                    e.preventDefault();
+                    alert('Please enter the Expiry Date for this perishable item');
                     return false;
                 }
             }

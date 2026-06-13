@@ -70,6 +70,8 @@ function handleInKindDonation($pdo, $user_id, $anonymous = 0) {
     $quantity = intval($_POST['quantity'] ?? 0);
     $unit_of_measurement = sanitizeInput($_POST['unit_of_measurement'] ?? '');
     $preferred_date = sanitizeInput($_POST['preferred_date'] ?? '');
+    $request_type = sanitizeInput($_POST['request_type'] ?? 'drop-off');
+    $pickup_address = $request_type === 'pick-up' ? sanitizeInput($_POST['pickup_address'] ?? '') : null;
     
     // Handle sub_category based on category
     $sub_category = null;
@@ -92,12 +94,44 @@ function handleInKindDonation($pdo, $user_id, $anonymous = 0) {
         throw new Exception('Please fill in all required fields: ' . implode(', ', $missing));
     }
     
+    // Validate pickup address if request_type is pick-up
+    if ($request_type === 'pick-up' && empty($pickup_address)) {
+        throw new Exception('Pick-up address is required for pick-up requests.');
+    }
+    
     // Validate sub_category for Food and Others only
     if ($category === 'Food' && empty($sub_category)) {
         throw new Exception('Please specify the Food Type.');
     }
     if ($category === 'Others' && empty($sub_category)) {
         throw new Exception('Please enter a Custom Category.');
+    }
+    
+    // Categories that require expiry date
+    $perishableCategories = ['Food', 'Hygiene Kits', 'Medicine'];
+    
+    // Handle expiry date for perishable categories
+    $expiry_date = sanitizeInput($_POST['expiry_date'] ?? '');
+    $expiry_date_value = null;
+    
+    if (in_array($category, $perishableCategories)) {
+        if (empty($expiry_date)) {
+            throw new Exception('Expiry date is required for ' . $category . ' donations.');
+        }
+        
+        $expiry_obj = DateTime::createFromFormat('Y-m-d', $expiry_date);
+        if (!$expiry_obj || $expiry_obj->format('Y-m-d') !== $expiry_date) {
+            throw new Exception('Invalid expiry date format.');
+        }
+        
+        // Expiry date should be in the future (at least today)
+        $today = new DateTime();
+        $today->setTime(0, 0, 0);
+        if ($expiry_obj < $today) {
+            throw new Exception('Expiry date must be today or a future date. Expired items cannot be donated.');
+        }
+        
+        $expiry_date_value = $expiry_date;
     }
     
     // Validate preferred_date if provided
@@ -121,8 +155,8 @@ function handleInKindDonation($pdo, $user_id, $anonymous = 0) {
     // Insert into donations table
     $stmt = $pdo->prepare(
         "INSERT INTO donations 
-        (user_id, donation_type, category, item_name, sub_category, description, quantity, unit_of_measurement, preferred_date, status, created_at) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+        (user_id, donation_type, category, item_name, sub_category, description, quantity, unit_of_measurement, preferred_date, expiry_date, request_type, pickup_address, status, created_at) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
     );
     
     $stmt->execute([
@@ -135,6 +169,9 @@ function handleInKindDonation($pdo, $user_id, $anonymous = 0) {
         $quantity,
         $unit_of_measurement,
         $preferred_date_value,
+        $expiry_date_value,
+        $request_type,
+        $pickup_address,
         'pending'
     ]);
     
@@ -142,9 +179,10 @@ function handleInKindDonation($pdo, $user_id, $anonymous = 0) {
     
     // Notify admins about new donation
     $user_name = $anonymous ? 'Anonymous' : $_SESSION['user_name'] ?? 'A user';
+    $delivery_info = $request_type === 'pick-up' ? ' - Pick-up requested' : ' - Drop-off';
     notifyAdmins(
         $pdo,
-        "New in-kind donation: {$item_name} ({$quantity} {$unit_of_measurement}) from {$user_name}",
+        "New in-kind donation: {$item_name} ({$quantity} {$unit_of_measurement}) from {$user_name}{$delivery_info}",
         'donation',
         $donation_id
     );
@@ -253,11 +291,12 @@ function handleResourceNeedDonation($pdo, $user_id) {
 // Handle Financial Donation
 function handleFinancialDonation($pdo, $user_id, $anonymous = 0) {
     $amount = floatval($_POST['amount'] ?? 0);
-    $mode_of_payment = sanitizeInput($_POST['mode_of_payment'] ?? 'UnionBank'); // Default to UnionBank
+    $mode_of_payment = sanitizeInput($_POST['mode_of_payment'] ?? '');
+    $payment_method_id = intval($_POST['payment_method_id'] ?? 0);
     $transaction_id = sanitizeInput($_POST['transaction_id'] ?? '');
     
-    if ($amount <= 0 || empty($transaction_id)) {
-        throw new Exception('Please fill in all required fields. Amount must be greater than 0.');
+    if ($amount <= 0 || empty($transaction_id) || empty($mode_of_payment) || $payment_method_id <= 0) {
+        throw new Exception('Please fill in all required fields including payment method.');
     }
     
     // Handle proof of payment file upload
@@ -301,8 +340,8 @@ function handleFinancialDonation($pdo, $user_id, $anonymous = 0) {
     
     // Insert donation
     $stmt = $pdo->prepare(
-        "INSERT INTO donations (user_id, donation_type, category, description, amount, mode_of_payment, transaction_ref, proof_path, status, created_at) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+        "INSERT INTO donations (user_id, donation_type, category, description, amount, mode_of_payment, payment_method_id, transaction_ref, proof_path, status, created_at) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
     );
     
     $donation_description = "Financial donation via {$mode_of_payment}. Transaction Ref: {$transaction_id}";
@@ -317,6 +356,7 @@ function handleFinancialDonation($pdo, $user_id, $anonymous = 0) {
         $donation_description,
         $amount,
         $mode_of_payment,
+        $payment_method_id,
         $transaction_id,
         $proof_path,
         'pending'

@@ -54,6 +54,33 @@ function getAdminName() {
 }
 
 /**
+ * Get current admin's role
+ * @return string|null
+ */
+function getAdminRole() {
+    return $_SESSION['admin_role'] ?? null;
+}
+
+/**
+ * Check if current admin is super admin
+ * @return bool
+ */
+function isSuperAdmin() {
+    return ($_SESSION['admin_role'] ?? 'staff') === 'super_admin';
+}
+
+/**
+ * Require super admin privileges
+ * Redirects if not super admin
+ */
+function requireSuperAdmin() {
+    if (!isSuperAdmin()) {
+        header('Location: ' . SITE_URL . '/admin/index.php');
+        exit();
+    }
+}
+
+/**
  * Log admin activity for audit trail
  * @param PDO $pdo Database connection
  * @param string $action Action performed

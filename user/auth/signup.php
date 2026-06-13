@@ -11,8 +11,11 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $name = sanitizeInput($_POST['name'] ?? '');
+    $first_name = sanitizeInput($_POST['first_name'] ?? '');
+    $last_name = sanitizeInput($_POST['last_name'] ?? '');
     $email = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
+    $phone = sanitizeInput($_POST['phone'] ?? '');
+    $facebook_link = sanitizeInput($_POST['facebook_link'] ?? '');
     $password = $_POST['password'] ?? '';
     $confirm_password = $_POST['confirm_password'] ?? '';
     $province = sanitizeInput($_POST['province'] ?? '');
@@ -20,8 +23,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $barangay = sanitizeInput($_POST['barangay'] ?? '');
     $address_detail = sanitizeInput($_POST['address_detail'] ?? '');
     
+    // Build full name from first_name and last_name for backward compatibility
+    $name = trim($first_name . ' ' . $last_name);
+    
     // Validation
-    if (empty($name) || empty($email) || empty($password)) {
+    if (empty($first_name) || empty($last_name) || empty($email) || empty($password)) {
         $error = 'All required fields must be filled.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Invalid email format.';
@@ -47,10 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 
                 // Insert user (not verified yet) - all users go to users table
                 $stmt = $pdo->prepare(
-                    "INSERT INTO users (name, email, password, province, city, barangay, address_detail, email_verified, created_at) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NOW())"
+                    "INSERT INTO users (name, first_name, last_name, email, phone, facebook_link, password, province, city, barangay, address_detail, email_verified, created_at) 
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW())"
                 );
-                $stmt->execute([$name, $email, $hashed_password, $province, $city, $barangay, $address_detail]);
+                $stmt->execute([$name, $first_name, $last_name, $email, $phone, $facebook_link, $hashed_password, $province, $city, $barangay, $address_detail]);
                 $user_id = $pdo->lastInsertId();
                 
                 // Store OTP
@@ -66,6 +72,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $_SESSION['verify_user_id'] = $user_id;
                     $_SESSION['verify_email'] = $email;
                     $_SESSION['verify_name'] = $name;
+                    $_SESSION['verify_first_name'] = $first_name;
+                    $_SESSION['verify_last_name'] = $last_name;
                     
                     // Redirect to OTP verification
                     header('Location: verify_otp.php');
@@ -74,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     // Delete user if email fails
                     $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
                     $stmt->execute([$user_id]);
-                    $error = 'Failed to send verification email. Please configure SMTP in includes/config.php or check uploads/otp_log.txt for development.';
+                    $error = 'Failed to send verification email. Please configure SMTP settings in includes/config.php.';
                 }
             }
         } catch (PDOException $e) {
@@ -116,21 +124,35 @@ include '../../templates/header.php';
             <?php endif; ?>
 
             <form method="POST" action="" class="space-y-4">
-                <div>
-                    <label class="block text-slate-700 font-medium mb-2">
-                        <i class="fa-solid fa-user text-primary"></i> Full Name
-                    </label>
-                    <input type="text" 
-                           name="name" 
-                           value="<?php echo htmlspecialchars($_POST['name'] ?? ''); ?>"
-                           placeholder="Enter your full name" 
-                           required
-                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                <!-- Name Fields - Side by Side -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-slate-700 font-medium mb-2">
+                            <i class="fa-solid fa-user text-primary"></i> First Name <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" 
+                               name="first_name" 
+                               value="<?php echo htmlspecialchars($_POST['first_name'] ?? ''); ?>"
+                               placeholder="Enter first name" 
+                               required
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 font-medium mb-2">
+                            <i class="fa-solid fa-user text-primary"></i> Last Name <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" 
+                               name="last_name" 
+                               value="<?php echo htmlspecialchars($_POST['last_name'] ?? ''); ?>"
+                               placeholder="Enter last name" 
+                               required
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
                 </div>
 
                 <div>
                     <label class="block text-slate-700 font-medium mb-2">
-                        <i class="fa-solid fa-envelope text-primary"></i> Email Address
+                        <i class="fa-solid fa-envelope text-primary"></i> Email Address <span class="text-red-500">*</span>
                     </label>
                     <input type="email" 
                            name="email" 
@@ -140,27 +162,70 @@ include '../../templates/header.php';
                            class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
                 </div>
 
+                <!-- Contact Information - Optional -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-slate-700 font-medium mb-2">
+                            <i class="fa-solid fa-phone text-primary"></i> Phone Number
+                            <span class="text-slate-400 text-xs">(Optional)</span>
+                        </label>
+                        <input type="tel" 
+                               name="phone" 
+                               value="<?php echo htmlspecialchars($_POST['phone'] ?? ''); ?>"
+                               placeholder="e.g., 09123456789" 
+                               maxlength="20"
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 font-medium mb-2">
+                            <i class="fa-brands fa-facebook text-primary"></i> Facebook Link
+                            <span class="text-slate-400 text-xs">(Optional)</span>
+                        </label>
+                        <input type="url" 
+                               name="facebook_link" 
+                               value="<?php echo htmlspecialchars($_POST['facebook_link'] ?? ''); ?>"
+                               placeholder="https://facebook.com/yourprofile" 
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-slate-700 font-medium mb-2">
-                        <i class="fa-solid fa-lock text-primary"></i> Password
+                        <i class="fa-solid fa-lock text-primary"></i> Password <span class="text-red-500">*</span>
                     </label>
-                    <input type="password" 
-                           name="password" 
-                           placeholder="At least 8 characters" 
-                           required
-                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    <div class="relative">
+                        <input type="password" 
+                               name="password" 
+                               id="signup_password"
+                               placeholder="At least 8 characters" 
+                               required
+                               class="w-full px-4 py-3 pr-12 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <button type="button" 
+                                onclick="togglePasswordVisibility('signup_password', 'togglePasswordIcon')"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition">
+                            <i class="fa-solid fa-eye" id="togglePasswordIcon"></i>
+                        </button>
+                    </div>
                     <p class="text-xs text-slate-500 mt-1">Must be at least 8 characters long</p>
                 </div>
 
                 <div>
                     <label class="block text-slate-700 font-medium mb-2">
-                        <i class="fa-solid fa-lock text-primary"></i> Confirm Password
+                        <i class="fa-solid fa-lock text-primary"></i> Confirm Password <span class="text-red-500">*</span>
                     </label>
-                    <input type="password" 
-                           name="confirm_password" 
-                           placeholder="Re-enter your password" 
-                           required
-                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    <div class="relative">
+                        <input type="password" 
+                               name="confirm_password" 
+                               id="signup_confirm_password"
+                               placeholder="Re-enter your password" 
+                               required
+                               class="w-full px-4 py-3 pr-12 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <button type="button" 
+                                onclick="togglePasswordVisibility('signup_confirm_password', 'toggleConfirmPasswordIcon')"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition">
+                            <i class="fa-solid fa-eye" id="toggleConfirmPasswordIcon"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Address Fields -->
@@ -374,6 +439,22 @@ $(document).ready(function() {
         // The hidden inputs (name="province" and name="city") will submit the text
     });
 });
+
+// Toggle password visibility
+function togglePasswordVisibility(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
 </script>
 
 <?php include '../../templates/footer.php'; ?>

@@ -36,6 +36,10 @@
                 <i class="fa-solid fa-boxes-stacked text-lg w-5"></i>
                 <span>Resource Needs</span>
             </a>
+            <a href="<?php echo SITE_URL; ?>/admin/sorting_management.php" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white hover:bg-opacity-10 transition mb-1">
+                <i class="fa-solid fa-clock-rotate-left text-lg w-5"></i>
+                <span>Sorting Management</span>
+            </a>
             
             <!-- Volunteer Management Section -->
             <div class="mt-4 mb-2">
@@ -70,6 +74,32 @@
             <a href="<?php echo SITE_URL; ?>/admin/updates.php" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white hover:bg-opacity-10 transition mb-1">
                 <i class="fa-solid fa-newspaper text-lg w-5"></i>
                 <span>Updates</span>
+            </a>
+            
+            <!-- Reports Section -->
+            <div class="mt-4 mb-2">
+                <div class="px-4 py-2 text-xs font-semibold uppercase tracking-wider opacity-60">Reports</div>
+            </div>
+            <a href="<?php echo SITE_URL; ?>/admin/reports.php" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white hover:bg-opacity-10 transition mb-1">
+                <i class="fa-solid fa-chart-bar text-lg w-5"></i>
+                <span>Summary Reports</span>
+            </a>
+            
+            <!-- System Settings -->
+            <div class="mt-4 mb-2">
+                <div class="px-4 py-2 text-xs font-semibold uppercase tracking-wider opacity-60">System</div>
+            </div>
+            <a href="<?php echo SITE_URL; ?>/admin/payment_methods.php" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white hover:bg-opacity-10 transition mb-1">
+                <i class="fa-solid fa-credit-card text-lg w-5"></i>
+                <span>Payment Methods</span>
+            </a>
+            <a href="<?php echo SITE_URL; ?>/admin/audit_logs.php" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white hover:bg-opacity-10 transition mb-1">
+                <i class="fa-solid fa-clipboard-list text-lg w-5"></i>
+                <span>Audit Logs</span>
+            </a>
+            <a href="<?php echo SITE_URL; ?>/admin/settings.php" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white hover:bg-opacity-10 transition mb-1">
+                <i class="fa-solid fa-gear text-lg w-5"></i>
+                <span>Settings</span>
             </a>
             
             <!-- Logout -->

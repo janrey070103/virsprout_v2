@@ -71,12 +71,26 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $_SESSION['user_id'] = $user_id;
                 $_SESSION['user_email'] = $email;
                 $_SESSION['user_name'] = $name;
+                
+                // Use stored first/last name from signup (or parse if not available for backward compatibility)
+                $_SESSION['user_first_name'] = $_SESSION['verify_first_name'] ?? '';
+                $_SESSION['user_last_name'] = $_SESSION['verify_last_name'] ?? '';
+                
+                // Fallback: Parse full name if first/last not stored (backward compatibility)
+                if (empty($_SESSION['user_first_name'])) {
+                    $name_parts = explode(' ', trim($name), 2);
+                    $_SESSION['user_first_name'] = $name_parts[0] ?? '';
+                    $_SESSION['user_last_name'] = $name_parts[1] ?? '';
+                }
+                
                 $_SESSION['user_role'] = 'user';
                 
                 // Clear verification session variables
                 unset($_SESSION['verify_user_id']);
                 unset($_SESSION['verify_email']);
                 unset($_SESSION['verify_name']);
+                unset($_SESSION['verify_first_name']);
+                unset($_SESSION['verify_last_name']);
                 
                 // Redirect to user home
                 header('Location: ../home.php');
@@ -158,13 +172,13 @@ include '../../templates/header.php';
                                 <p class="font-bold text-yellow-800 mb-2">
                                     <i class="fa-solid fa-triangle-exclamation"></i> DEVELOPMENT MODE
                                 </p>
-                                <p class="text-sm text-yellow-700 mb-3">Email sending is disabled. Use the OTP below:</p>
+                                <p class="text-sm text-yellow-700 mb-3">Email sending is disabled in development mode.</p>
                                 <div class="bg-white border-2 border-yellow-400 rounded-lg p-4 text-center">
                                     <p class="text-xs text-slate-600 mb-1">Your OTP Code</p>
                                     <p class="text-4xl font-bold text-primary tracking-widest font-mono">' . htmlspecialchars($dev_otp['code']) . '</p>
                                 </div>
                                 <p class="text-xs text-yellow-600 mt-2">
-                                    <i class="fa-solid fa-info-circle"></i> Also logged in: <code class="bg-yellow-100 px-1 rounded">uploads/otp_log.txt</code>
+                                    <i class="fa-solid fa-info-circle"></i> Configure SMTP settings in <code class="bg-yellow-100 px-1 rounded">includes/config.php</code>
                                 </p>
                             </div>
                         </div>

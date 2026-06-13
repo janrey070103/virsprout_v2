@@ -16,15 +16,25 @@ if (isset($_GET['action'])) {
                 $type = $_GET['type'] ?? '';
                 $status = $_GET['status'] ?? '';
                 $search = $_GET['search'] ?? '';
+                $expiry = $_GET['expiry'] ?? '';
                 $view_archived = isset($_GET['archived']) && $_GET['archived'] === '1';
                 
-                $sql = "SELECT d.*, u.name as donor_name, u.email as donor_email 
+                $sql = "SELECT d.*, u.name as donor_name, u.email as donor_email, 
+                        pm.method_name, pm.method_type,
+                        pm.account_name, pm.account_number, pm.swift_code, pm.branch_name,
+                        pm.gcash_name, pm.gcash_number
                         FROM donations d 
                         LEFT JOIN users u ON d.user_id = u.id 
+                        LEFT JOIN payment_methods pm ON d.payment_method_id = pm.id
                         WHERE d.archived = " . ($view_archived ? '1' : '0');
                 
                 if (!empty($category)) {
-                    $sql .= " AND d.category = :category";
+                    // Handle 'Others' category to include both 'Others' and 'Other' variants
+                    if ($category === 'Others') {
+                        $sql .= " AND (d.category = 'Others' OR d.category = 'Other')";
+                    } else {
+                        $sql .= " AND d.category = :category";
+                    }
                 }
                 
                 if (!empty($type)) {
@@ -48,11 +58,32 @@ if (isset($_GET['action'])) {
                     $sql .= " AND (u.name LIKE :search OR u.email LIKE :search OR d.description LIKE :search OR d.item_name LIKE :search)";
                 }
                 
+                // Expiry date filter
+                if (!empty($expiry)) {
+                    switch ($expiry) {
+                        case 'has_expiry':
+                            $sql .= " AND d.expiry_date IS NOT NULL";
+                            break;
+                        case 'no_expiry':
+                            $sql .= " AND d.expiry_date IS NULL";
+                            break;
+                        case 'expired':
+                            $sql .= " AND d.expiry_date IS NOT NULL AND d.expiry_date < CURDATE()";
+                            break;
+                        case 'expiring_soon':
+                            $sql .= " AND d.expiry_date IS NOT NULL AND d.expiry_date >= CURDATE() AND d.expiry_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)";
+                            break;
+                        case 'expiring_critical':
+                            $sql .= " AND d.expiry_date IS NOT NULL AND d.expiry_date >= CURDATE() AND d.expiry_date <= DATE_ADD(CURDATE(), INTERVAL 3 DAY)";
+                            break;
+                    }
+                }
+                
                 $sql .= " ORDER BY d.created_at DESC";
                 
                 $stmt = $pdo->prepare($sql);
                 
-                if (!empty($category)) {
+                if (!empty($category) && $category !== 'Others') {
                     $stmt->bindValue(':category', $category);
                 }
                 if (!empty($type) && $type !== 'anonymous') {
@@ -142,6 +173,134 @@ if (isset($_GET['action'])) {
                 
                 echo json_encode(['success' => true, 'message' => 'Donation restored successfully']);
                 exit();
+            
+            case 'get_transparency_report':
+                $donation_id = intval($_GET['donation_id'] ?? 0);
+                
+                if ($donation_id <= 0) {
+                    throw new Exception('Invalid donation ID');
+                }
+                
+                // Get transparency report
+                $stmt = $pdo->prepare(
+                    "SELECT dur.*, au.name as reported_by_name, e.title as event_title
+                     FROM donation_usage_reports dur
+                     LEFT JOIN admin_users au ON dur.reported_by = au.id
+                     LEFT JOIN events e ON dur.event_id = e.id
+                     WHERE dur.donation_id = ?"
+                );
+                $stmt->execute([$donation_id]);
+                $report = $stmt->fetch();
+                
+                echo json_encode(['success' => true, 'report' => $report]);
+                exit();
+            
+            case 'save_transparency_report':
+                $donation_id = intval($_POST['donation_id'] ?? 0);
+                $used_for = trim($_POST['used_for'] ?? '');
+                $usage_description = trim($_POST['usage_description'] ?? '');
+                $distribution_date = $_POST['distribution_date'] ?? null;
+                $location = trim($_POST['location'] ?? '');
+                $event_id = !empty($_POST['event_id']) ? intval($_POST['event_id']) : null;
+                $program_name = trim($_POST['program_name'] ?? '');
+                $num_beneficiaries = intval($_POST['num_beneficiaries'] ?? 0);
+                $beneficiary_type = trim($_POST['beneficiary_type'] ?? '');
+                $impact_description = trim($_POST['impact_description'] ?? '');
+                $admin_id = $_SESSION['admin_id'] ?? null;
+                
+                if ($donation_id <= 0 || empty($used_for)) {
+                    throw new Exception('Donation ID and Usage Title are required');
+                }
+                
+                // Handle photo uploads
+                $photos = [];
+                if (isset($_FILES['photos'])) {
+                    $upload_dir = dirname(__DIR__) . '/uploads/transparency/';
+                    if (!is_dir($upload_dir)) {
+                        mkdir($upload_dir, 0755, true);
+                    }
+                    
+                    $file_count = count($_FILES['photos']['name']);
+                    for ($i = 0; $i < $file_count; $i++) {
+                        if ($_FILES['photos']['error'][$i] === UPLOAD_ERR_OK) {
+                            $allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+                            if (in_array($_FILES['photos']['type'][$i], $allowed)) {
+                                $ext = pathinfo($_FILES['photos']['name'][$i], PATHINFO_EXTENSION);
+                                $filename = 'transparency_' . uniqid() . '_' . time() . '.' . $ext;
+                                $target = $upload_dir . $filename;
+                                
+                                if (move_uploaded_file($_FILES['photos']['tmp_name'][$i], $target)) {
+                                    $photos[] = $filename;
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                // Check if report already exists
+                $stmt = $pdo->prepare("SELECT id FROM donation_usage_reports WHERE donation_id = ?");
+                $stmt->execute([$donation_id]);
+                $existing = $stmt->fetch();
+                
+                if ($existing) {
+                    // Update existing report
+                    $sql = "UPDATE donation_usage_reports SET 
+                            used_for = ?, usage_description = ?, distribution_date = ?, location = ?,
+                            event_id = ?, program_name = ?, num_beneficiaries = ?, beneficiary_type = ?,
+                            impact_description = ?";
+                    
+                    $params = [
+                        $used_for, $usage_description, $distribution_date, $location,
+                        $event_id, $program_name, $num_beneficiaries, $beneficiary_type,
+                        $impact_description
+                    ];
+                    
+                    if (!empty($photos)) {
+                        $sql .= ", photos = ?";
+                        $params[] = json_encode($photos);
+                    }
+                    
+                    $sql .= " WHERE id = ?";
+                    $params[] = $existing['id'];
+                    
+                    $stmt = $pdo->prepare($sql);
+                    $stmt->execute($params);
+                    $message = 'Transparency report updated successfully';
+                } else {
+                    // Insert new report
+                    $stmt = $pdo->prepare(
+                        "INSERT INTO donation_usage_reports 
+                        (donation_id, used_for, usage_description, distribution_date, location, 
+                         event_id, program_name, num_beneficiaries, beneficiary_type, impact_description,
+                         photos, reported_by, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+                    );
+                    
+                    $stmt->execute([
+                        $donation_id, $used_for, $usage_description, $distribution_date, $location,
+                        $event_id, $program_name, $num_beneficiaries, $beneficiary_type, $impact_description,
+                        !empty($photos) ? json_encode($photos) : null,
+                        $admin_id
+                    ]);
+                    $message = 'Transparency report created successfully';
+                    
+                    // Notify user
+                    $stmt = $pdo->prepare("SELECT user_id FROM donations WHERE id = ?");
+                    $stmt->execute([$donation_id]);
+                    $donation = $stmt->fetch();
+                    
+                    if ($donation && $donation['user_id']) {
+                        require_once '../includes/notificator.php';
+                        createNotification(
+                            $donation['user_id'],
+                            "A transparency report has been added for your donation. View it in 'My Impact' section.",
+                            'donation'
+                        );
+                    }
+                }
+                
+                echo json_encode(['success' => true, 'message' => $message]);
+                exit();
                 
             default:
                 throw new Exception('Invalid action: ' . $_GET['action']);
@@ -200,7 +359,7 @@ include '../templates/nav_admin.php';
 
     <!-- Filters -->
     <div class="bg-white p-4 rounded-lg shadow-md mb-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
                 <label class="text-sm font-medium text-slate-700 mb-1 block">
                     <i class="fa-solid fa-filter"></i> Category
@@ -218,7 +377,6 @@ include '../templates/nav_admin.php';
                     <option value="Furniture">Furniture</option>
                     <option value="Financial">Financial</option>
                     <option value="Others">Others</option>
-                    <option value="Other">Other</option>
                 </select>
             </div>
             
@@ -252,7 +410,23 @@ include '../templates/nav_admin.php';
                 </select>
             </div>
             
-            <div class="md:col-span-2 flex items-end">
+            <div>
+                <label class="text-sm font-medium text-slate-700 mb-1 block">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Expiry Status
+                </label>
+                <select id="expiryFilter" 
+                        class="border border-slate-300 px-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-full"
+                        onchange="loadDonations()">
+                    <option value="">All Items</option>
+                    <option value="has_expiry">Has Expiry Date</option>
+                    <option value="no_expiry">No Expiry Date</option>
+                    <option value="expired">Expired</option>
+                    <option value="expiring_soon">Expiring Soon (7 days)</option>
+                    <option value="expiring_critical">Critical (3 days)</option>
+                </select>
+            </div>
+            
+            <div class="flex items-end">
                 <button onclick="resetFilters()" class="border border-slate-300 px-4 py-2 rounded-lg hover:bg-slate-50 transition w-full">
                     <i class="fa-solid fa-rotate-right"></i> Reset Filters
                 </button>
@@ -266,11 +440,11 @@ include '../templates/nav_admin.php';
             <table class="min-w-full">
                 <thead>
                     <tr class="bg-primary text-white text-left">
-                        <th class="p-4 font-semibold">#</th>
                         <th class="p-4 font-semibold">Donor</th>
                         <th class="p-4 font-semibold">Type</th>
                         <th class="p-4 font-semibold">Item Details</th>
-                        <th class="p-4 font-semibold">Amount/Qty</th>
+                        <th class="p-4 font-semibold">Amount</th>
+                        <th class="p-4 font-semibold">Quantity</th>
                         <th class="p-4 font-semibold">Delivery</th>
                         <th class="p-4 font-semibold">Status</th>
                         <th class="p-4 font-semibold">Date</th>
@@ -345,6 +519,7 @@ function loadDonations() {
     const type = document.getElementById('typeFilter').value;
     const status = document.getElementById('statusFilter').value;
     const search = document.getElementById('searchDonation').value;
+    const expiry = document.getElementById('expiryFilter').value;
     const table = document.getElementById('donationTable');
     const urlParams = new URLSearchParams(window.location.search);
     const archived = urlParams.get('archived') || '0';
@@ -352,7 +527,7 @@ function loadDonations() {
     // Show loading
     table.innerHTML = `
         <tr>
-            <td colspan="9" class="p-8 text-center text-slate-500">
+            <td colspan="10" class="p-8 text-center text-slate-500">
                 <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
                 <p>Loading donations...</p>
             </td>
@@ -365,6 +540,7 @@ function loadDonations() {
         type,
         status,
         search,
+        expiry,
         archived
     });
     
@@ -425,6 +601,7 @@ function displayDonations(donations, archived) {
         // Parse description if it's JSON (financial donations)
         let displayDescription = donation.description || 'N/A';
         let paymentInfo = '';
+        
         try {
             const parsed = JSON.parse(donation.description);
             if (parsed.payment_method) {
@@ -441,7 +618,6 @@ function displayDonations(donations, archived) {
         
         html += `
             <tr class="border-b border-slate-100 hover:bg-slate-50 transition">
-                <td class="p-4 text-slate-600">${index + 1}</td>
                 <td class="p-4">
                     <div class="font-medium text-slate-800">${donation.donor_name || 'Anonymous'}</div>
                     <div class="text-xs text-slate-500">${donation.donor_email || 'N/A'}</div>
@@ -502,21 +678,35 @@ function displayDonations(donations, archived) {
                                     ${displayDescription}
                                 </p>
                             ` : ''}
+                            ${donation.proof_path ? `
+                                <button onclick="viewReceipt('${donation.proof_path}', '${escapeHtml(donation.donor_name || 'Anonymous')}')" 
+                                        class="text-xs text-purple-600 hover:text-purple-700 hover:underline flex items-center gap-1">
+                                    <i class="fa-solid fa-receipt"></i>
+                                    View Receipt
+                                </button>
+                            ` : ''}
                         </div>
                     `}
                 </td>
                 <td class="p-4">
+                    <div class="font-semibold text-slate-800">
+                        ${donation.donation_type === 'financial' && donation.amount > 0 
+                            ? '₱' + parseFloat(donation.amount || 0).toFixed(2) 
+                            : '<span class="text-slate-400 text-sm">N/A</span>'}
+                    </div>
+                </td>
+                <td class="p-4">
                     <div class="space-y-1">
-                        <div class="font-semibold text-slate-800">
-                            ${donation.donation_type === 'financial' || donation.amount > 0 
-                                ? '₱' + parseFloat(donation.amount || 0).toFixed(2) 
-                                : (donation.quantity || 'N/A')}
-                        </div>
-                        ${donation.unit_of_measurement ? `
-                            <div class="text-xs text-slate-500">
-                                <i class="fa-solid fa-balance-scale"></i> ${donation.unit_of_measurement}
+                        ${(donation.donation_type === 'in-kind' || donation.donation_type === 'resource') && donation.quantity ? `
+                            <div class="font-semibold text-slate-800">
+                                ${donation.quantity}
                             </div>
-                        ` : ''}
+                            ${donation.unit_of_measurement ? `
+                                <div class="text-xs text-slate-500">
+                                    <i class="fa-solid fa-balance-scale"></i> ${donation.unit_of_measurement}
+                                </div>
+                            ` : ''}
+                        ` : '<span class="text-slate-400 text-sm">N/A</span>'}
                     </div>
                 </td>
                 <td class="p-4">
@@ -552,7 +742,7 @@ function displayDonations(donations, archived) {
                     ${new Date(donation.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </td>
                 <td class="p-4">
-                    <div class="flex gap-2">
+                    <div class="flex gap-2 flex-wrap">
                         ${archived === '1' ? `
                             <button onclick="restoreDonation(${donation.id})" 
                                     class="bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600 transition text-sm"
@@ -565,6 +755,13 @@ function displayDonations(donations, archived) {
                                     title="Update Status">
                                 <i class="fa-solid fa-edit"></i>
                             </button>
+                            ${donation.status === 'used' ? `
+                                <button onclick="openTransparencyModal(${donation.id})" 
+                                        class="bg-purple-500 text-white px-3 py-1 rounded hover:bg-purple-600 transition text-sm"
+                                        title="Add/View Transparency Report">
+                                    <i class="fa-solid fa-file-contract"></i>
+                                </button>
+                            ` : ''}
                             <button onclick="archiveDonation(${donation.id})" 
                                     class="bg-orange-500 text-white px-3 py-1 rounded hover:bg-orange-600 transition text-sm"
                                     title="Archive">
@@ -705,6 +902,7 @@ function resetFilters() {
     document.getElementById('categoryFilter').value = '';
     document.getElementById('typeFilter').value = '';
     document.getElementById('statusFilter').value = '';
+    document.getElementById('expiryFilter').value = '';
     document.getElementById('searchDonation').value = '';
     loadDonations();
 }
@@ -846,8 +1044,492 @@ function resetFilters() {
     document.getElementById('categoryFilter').value = '';
     document.getElementById('typeFilter').value = '';
     document.getElementById('statusFilter').value = '';
+    document.getElementById('expiryFilter').value = '';
     document.getElementById('searchDonation').value = '';
     loadDonations();
+}
+
+function showPickupAddress(address) {
+    document.getElementById('pickupAddressText').textContent = address;
+    document.getElementById('pickupAddressModal').classList.remove('hidden');
+}
+
+function closePickupAddressModal() {
+    document.getElementById('pickupAddressModal').classList.add('hidden');
+}
+
+// ============================================
+// FINANCIAL DONATION DETAILS WITH RECEIPT
+// ============================================
+
+function viewFinancialDonationDetails(id, donationJson) {
+    try {
+        const donation = JSON.parse(donationJson);
+        const modal = document.getElementById('detailsModal');
+        const detailsContent = document.getElementById('detailsContent');
+        
+        // Build comprehensive details with receipt
+        let html = `
+            <div class="space-y-6">
+                <!-- Donation Information -->
+                <div class="bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg p-4 border border-purple-200">
+                    <h4 class="font-bold text-lg text-purple-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-money-bill-wave"></i>
+                        Donation Information
+                    </h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-xs text-slate-600 mb-1">Amount</p>
+                            <p class="font-bold text-2xl text-green-600">₱${parseFloat(donation.amount || 0).toFixed(2)}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-600 mb-1">Category</p>
+                            <p class="font-semibold text-slate-800">${donation.category || 'Financial'}</p>
+                        </div>
+                        ${donation.transaction_ref ? `
+                            <div>
+                                <p class="text-xs text-slate-600 mb-1">Transaction Reference</p>
+                                <p class="font-mono text-sm text-slate-700 bg-white px-2 py-1 rounded border">${donation.transaction_ref}</p>
+                            </div>
+                        ` : ''}
+                        <div>
+                            <p class="text-xs text-slate-600 mb-1">Payment Method</p>
+                            <p class="font-semibold text-slate-800">${donation.method_name || 'N/A'}</p>
+                        </div>
+                    </div>
+                    
+                    ${donation.method_type === 'bank' && (donation.account_number || donation.branch_name) ? `
+                        <div class="mt-3 pt-3 border-t border-purple-200">
+                            <p class="text-xs text-slate-600 mb-2">Bank Details</p>
+                            <div class="bg-white rounded p-3 space-y-1">
+                                ${donation.account_number ? `
+                                    <p class="text-sm"><span class="text-slate-600">Account:</span> <span class="font-semibold">${donation.account_number}</span></p>
+                                ` : ''}
+                                ${donation.branch_name ? `
+                                    <p class="text-sm"><span class="text-slate-600">Branch:</span> <span class="font-semibold">${donation.branch_name}</span></p>
+                                ` : ''}
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    ${donation.method_type === 'ewallet' && donation.account_number ? `
+                        <div class="mt-3 pt-3 border-t border-purple-200">
+                            <p class="text-xs text-slate-600 mb-2">E-Wallet Details</p>
+                            <div class="bg-white rounded p-3">
+                                <p class="text-sm"><span class="text-slate-600">Number:</span> <span class="font-semibold">${donation.account_number}</span></p>
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    ${donation.description ? `
+                        <div class="mt-3">
+                            <p class="text-xs text-slate-600 mb-1">Message/Note</p>
+                            <p class="text-sm text-slate-700 bg-white p-3 rounded border">${donation.description}</p>
+                        </div>
+                    ` : ''}
+                </div>
+                
+                <!-- Donor Information -->
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-user"></i>
+                        Donor Information
+                    </h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-xs text-slate-500 mb-1">Name</p>
+                            <p class="font-semibold text-slate-800">${donation.donor_name || 'Anonymous'}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 mb-1">Email</p>
+                            <p class="text-slate-700">${donation.donor_email || 'N/A'}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 mb-1">Date Submitted</p>
+                            <p class="font-semibold text-slate-800">${new Date(donation.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 mb-1">Status</p>
+                            <span class="inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                                donation.status === 'received' ? 'bg-green-100 text-green-700' :
+                                donation.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                                donation.status === 'approved' ? 'bg-blue-100 text-blue-700' :
+                                'bg-slate-100 text-slate-700'
+                            }">
+                                ${donation.status.charAt(0).toUpperCase() + donation.status.slice(1)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Payment Receipt -->
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-receipt"></i>
+                        Payment Receipt
+                    </h4>
+                    <div id="receiptPreview" class="bg-slate-50 rounded-lg p-4 border-2 border-dashed border-slate-300">
+                        ${donation.proof_path ? `
+                            <div class="text-center">
+                                <i class="fa-solid fa-spinner fa-spin text-3xl text-purple-500 mb-2"></i>
+                                <p class="text-slate-600 text-sm">Loading receipt...</p>
+                            </div>
+                        ` : `
+                            <div class="text-center py-8">
+                                <i class="fa-solid fa-file-circle-xmark text-4xl text-slate-400 mb-2"></i>
+                                <p class="text-slate-600 font-semibold">No receipt uploaded</p>
+                                <p class="text-slate-500 text-sm">The donor did not upload a payment proof</p>
+                            </div>
+                        `}
+                    </div>
+                    ${donation.proof_path ? `
+                        <div class="mt-3 text-center">
+                            <button onclick="downloadFinancialReceipt('${donation.proof_path}')" 
+                                    class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition font-semibold text-sm">
+                                <i class="fa-solid fa-download"></i> Download Receipt
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+        
+        detailsContent.innerHTML = html;
+        modal.classList.remove('hidden');
+        
+        // Load receipt if available
+        if (donation.proof_path) {
+            loadReceiptPreview(donation.proof_path);
+        }
+    } catch(e) {
+        console.error('Error parsing donation details:', e);
+        showError('Failed to load donation details');
+    }
+}
+
+function loadReceiptPreview(proofPath) {
+    const receiptPreview = document.getElementById('receiptPreview');
+    const fileExtension = proofPath.split('.').pop().toLowerCase();
+    const receiptUrl = `../uploads/proofs/${proofPath}`;
+    
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(fileExtension)) {
+        // Display as image
+        const img = new Image();
+        img.onload = function() {
+            receiptPreview.innerHTML = `
+                <div class="w-full">
+                    <img src="${receiptUrl}" 
+                         alt="Payment Receipt" 
+                         class="w-full h-auto rounded-lg shadow-lg max-h-[500px] object-contain mx-auto"
+                         onclick="window.open('${receiptUrl}', '_blank')" 
+                         style="cursor: pointer;"
+                         title="Click to view full size">
+                    <p class="text-center text-xs text-slate-500 mt-2">
+                        <i class="fa-solid fa-search-plus"></i> Click image to view full size
+                    </p>
+                </div>
+            `;
+        };
+        img.onerror = function() {
+            receiptPreview.innerHTML = `
+                <div class="text-center py-8">
+                    <i class="fa-solid fa-exclamation-triangle text-4xl text-red-500 mb-2"></i>
+                    <p class="text-slate-700 font-semibold">Failed to load receipt</p>
+                    <p class="text-slate-500 text-sm">The file may be missing or corrupted</p>
+                </div>
+            `;
+        };
+        img.src = receiptUrl;
+    } else if (fileExtension === 'pdf') {
+        // Display PDF viewer
+        receiptPreview.innerHTML = `
+            <div class="w-full">
+                <iframe src="${receiptUrl}" 
+                        class="w-full rounded-lg shadow-lg" 
+                        style="height: 500px; border: none;"
+                        title="Payment Receipt PDF">
+                </iframe>
+                <p class="text-center text-xs text-slate-500 mt-2">
+                    <i class="fa-solid fa-file-pdf"></i> PDF Document
+                </p>
+            </div>
+        `;
+    } else {
+        // Unsupported file type
+        receiptPreview.innerHTML = `
+            <div class="text-center py-8">
+                <i class="fa-solid fa-file text-4xl text-slate-400 mb-2"></i>
+                <p class="text-slate-700 font-semibold">Preview not available</p>
+                <p class="text-slate-500 text-sm mb-4">File type: .${fileExtension}</p>
+                <button onclick="downloadFinancialReceipt('${proofPath}')" 
+                        class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 font-semibold">
+                    <i class="fa-solid fa-download"></i> Download to View
+                </button>
+            </div>
+        `;
+    }
+}
+
+function downloadFinancialReceipt(proofPath) {
+    const receiptUrl = `../uploads/proofs/${proofPath}`;
+    const link = document.createElement('a');
+    link.href = receiptUrl;
+    link.download = proofPath;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// ============================================
+// RECEIPT VIEWING FUNCTIONS (OLD - KEPT FOR COMPATIBILITY)
+// ============================================
+
+let currentReceiptPath = null;
+
+function viewReceipt(proofPath, donorName) {
+    if (!proofPath) {
+        showError('No receipt available for this donation');
+        return;
+    }
+    
+    currentReceiptPath = proofPath;
+    const modal = document.getElementById('receiptModal');
+    const receiptContent = document.getElementById('receiptContent');
+    const donorNameEl = document.getElementById('receiptDonorName');
+    
+    // Set donor name
+    donorNameEl.textContent = `Donor: ${donorName}`;
+    
+    // Show loading state
+    receiptContent.innerHTML = `
+        <div class="text-center py-8">
+            <i class="fa-solid fa-spinner fa-spin text-3xl text-purple-500 mb-2"></i>
+            <p class="text-slate-600 text-sm">Loading receipt...</p>
+        </div>
+    `;
+    
+    // Open modal
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    
+    // Determine file type and display accordingly
+    const fileExtension = proofPath.split('.').pop().toLowerCase();
+    const receiptUrl = `../uploads/proofs/${proofPath}`;
+    
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(fileExtension)) {
+        // Display as image
+        const img = new Image();
+        img.onload = function() {
+            receiptContent.innerHTML = `
+                <div class="w-full">
+                    <img src="${receiptUrl}" 
+                         alt="Payment Receipt" 
+                         class="w-full h-auto rounded-lg shadow-lg max-h-[500px] object-contain"
+                         onclick="window.open('${receiptUrl}', '_blank')" 
+                         style="cursor: pointer;"
+                         title="Click to view full size">
+                    <p class="text-center text-xs text-slate-500 mt-2">
+                        <i class="fa-solid fa-search-plus"></i> Click image to view full size
+                    </p>
+                </div>
+            `;
+        };
+        img.onerror = function() {
+            receiptContent.innerHTML = `
+                <div class="text-center py-8">
+                    <i class="fa-solid fa-exclamation-triangle text-3xl text-red-500 mb-2"></i>
+                    <p class="text-slate-700 font-semibold mb-1">Failed to load receipt</p>
+                    <p class="text-slate-500 text-sm mb-3">The file may be missing or corrupted</p>
+                    <button onclick="downloadReceipt()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 text-sm">
+                        <i class="fa-solid fa-download"></i> Try Download
+                    </button>
+                </div>
+            `;
+        };
+        img.src = receiptUrl;
+    } else if (fileExtension === 'pdf') {
+        // Display PDF viewer
+        receiptContent.innerHTML = `
+            <div class="w-full">
+                <iframe src="${receiptUrl}" 
+                        class="w-full rounded-lg shadow-lg" 
+                        style="height: 500px; border: none;"
+                        title="Payment Receipt PDF">
+                </iframe>
+                <p class="text-center text-xs text-slate-500 mt-2">
+                    <i class="fa-solid fa-file-pdf"></i> PDF Document
+                </p>
+            </div>
+        `;
+    } else {
+        // Unsupported file type - offer download only
+        receiptContent.innerHTML = `
+            <div class="text-center py-8">
+                <i class="fa-solid fa-file text-3xl text-slate-400 mb-2"></i>
+                <p class="text-slate-700 font-semibold mb-1">Preview not available</p>
+                <p class="text-slate-500 text-sm mb-3">File type: .${fileExtension}</p>
+                <button onclick="downloadReceipt()" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 font-semibold text-sm">
+                    <i class="fa-solid fa-download"></i> Download Receipt
+                </button>
+            </div>
+        `;
+    }
+}
+
+function closeReceiptModal() {
+    const modal = document.getElementById('receiptModal');
+    modal.classList.add('hidden');
+    document.body.style.overflow = 'auto';
+    currentReceiptPath = null;
+}
+
+function downloadReceipt() {
+    if (!currentReceiptPath) {
+        showError('No receipt available to download');
+        return;
+    }
+    
+    const downloadUrl = `../uploads/proofs/${currentReceiptPath}`;
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = currentReceiptPath;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    showSuccess('Receipt download started');
+}
+
+// ============================================
+// TRANSPARENCY REPORT FUNCTIONS
+// ============================================
+
+let currentTransparencyDonationId = null;
+
+// Wait for DOM to be ready
+document.addEventListener('DOMContentLoaded', function() {
+    // Load active events for dropdown
+    fetch('../admin/events.php?action=get_active_events')
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.events) {
+                const select = document.getElementById('event_id');
+                if (select) {
+                    data.events.forEach(event => {
+                        const option = document.createElement('option');
+                        option.value = event.id;
+                        option.textContent = event.title;
+                        select.appendChild(option);
+                    });
+                }
+            }
+        })
+        .catch(err => console.error('Failed to load events:', err));
+    
+    // Handle form submission
+    const transparencyForm = document.getElementById('transparencyForm');
+    if (transparencyForm) {
+        transparencyForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const submitBtn = this.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+            
+            fetch('?action=save_transparency_report', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showSuccess(data.message);
+                    closeTransparencyModal();
+                    loadDonations(); // Reload the donations table
+                } else {
+                    showError(data.message || 'Failed to save transparency report');
+                }
+            })
+            .catch(err => {
+                console.error('Error:', err);
+                showError('An error occurred while saving the report');
+            })
+            .finally(() => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-save"></i> Save Report';
+            });
+        });
+    }
+    
+    // Photo preview
+    const photosInput = document.getElementById('photos');
+    if (photosInput) {
+        photosInput.addEventListener('change', function(e) {
+            const preview = document.getElementById('photoPreview');
+            if (preview) {
+                preview.innerHTML = '';
+                
+                Array.from(e.target.files).forEach((file, index) => {
+                    if (file.type.startsWith('image/')) {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            const div = document.createElement('div');
+                            div.className = 'relative';
+                            div.innerHTML = `
+                                <img src="${e.target.result}" class="w-full h-24 object-cover rounded-lg border border-slate-300">
+                                <div class="absolute top-1 right-1 bg-purple-500 text-white text-xs px-2 py-1 rounded">
+                                    ${index + 1}
+                                </div>
+                            `;
+                            preview.appendChild(div);
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+            }
+        });
+    }
+});
+
+function openTransparencyModal(donationId) {
+    currentTransparencyDonationId = donationId;
+    document.getElementById('transparency_donation_id').value = donationId;
+    document.getElementById('transparencyModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    
+    // Try to load existing report
+    fetch(`?action=get_transparency_report&donation_id=${donationId}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.report) {
+                populateTransparencyForm(data.report);
+            } else {
+                // Reset form for new report
+                document.getElementById('transparencyForm').reset();
+                document.getElementById('transparency_donation_id').value = donationId;
+            }
+        })
+        .catch(err => console.error('Failed to load report:', err));
+}
+
+function closeTransparencyModal() {
+    document.getElementById('transparencyModal').classList.add('hidden');
+    document.body.style.overflow = 'auto';
+    document.getElementById('transparencyForm').reset();
+    currentTransparencyDonationId = null;
+}
+
+function populateTransparencyForm(report) {
+    document.getElementById('used_for').value = report.used_for || '';
+    document.getElementById('usage_description').value = report.usage_description || '';
+    document.getElementById('distribution_date').value = report.distribution_date || '';
+    document.getElementById('location').value = report.location || '';
+    document.getElementById('event_id').value = report.event_id || '';
+    document.getElementById('program_name').value = report.program_name || '';
+    document.getElementById('num_beneficiaries').value = report.num_beneficiaries || 0;
+    document.getElementById('beneficiary_type').value = report.beneficiary_type || '';
+    document.getElementById('impact_description').value = report.impact_description || '';
 }
 
 </script>
@@ -899,6 +1581,197 @@ function resetFilters() {
                 Close
             </button>
         </div>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div id="receiptModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-3xl w-full max-h-[85vh] overflow-y-auto">
+        <div class="sticky top-0 bg-gradient-to-r from-purple-500 to-purple-600 text-white p-4 rounded-t-xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold">
+                    <i class="fa-solid fa-receipt"></i> Payment Receipt
+                </h3>
+                <button onclick="closeReceiptModal()" class="text-white hover:text-slate-200 transition">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            <p id="receiptDonorName" class="text-purple-100 text-sm mt-1"></p>
+        </div>
+        
+        <div class="p-4">
+            <div id="receiptContent" class="flex items-center justify-center bg-slate-50 rounded-lg min-h-[300px]">
+                <!-- Receipt image/PDF will be loaded here -->
+            </div>
+        </div>
+        
+        <div class="p-4 bg-slate-50 border-t border-slate-200 flex gap-2">
+            <button onclick="downloadReceipt()" 
+                    class="flex-1 bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition font-semibold text-sm">
+                <i class="fa-solid fa-download"></i> Download
+            </button>
+            <button onclick="closeReceiptModal()" 
+                    class="flex-1 bg-slate-500 text-white px-4 py-2 rounded-lg hover:bg-slate-600 transition font-semibold text-sm">
+                <i class="fa-solid fa-times"></i> Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Transparency Report Modal -->
+<div id="transparencyModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-gradient-to-r from-purple-500 to-purple-600 text-white p-6 rounded-t-xl z-10">
+            <div class="flex items-center justify-between">
+                <h3 class="text-2xl font-bold">
+                    <i class="fa-solid fa-file-contract"></i> Transparency Report
+                </h3>
+                <button onclick="closeTransparencyModal()" class="text-white hover:text-slate-200 transition">
+                    <i class="fa-solid fa-times text-2xl"></i>
+                </button>
+            </div>
+            <p class="text-purple-100 text-sm mt-2">Document how this donation was used to help the community</p>
+        </div>
+        
+        <form id="transparencyForm" class="p-6 space-y-6" enctype="multipart/form-data">
+            <input type="hidden" id="transparency_donation_id" name="donation_id">
+            
+            <!-- Usage Title -->
+            <div>
+                <label class="block text-slate-700 font-semibold mb-2">
+                    <i class="fa-solid fa-heading text-purple-600"></i> Usage Title <span class="text-red-500">*</span>
+                </label>
+                <input type="text" name="used_for" id="used_for" required
+                       placeholder="e.g., Food Distribution at Barangay Hope"
+                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+            </div>
+            
+            <!-- Two Columns -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Distribution Date -->
+                <div>
+                    <label class="block text-slate-700 font-semibold mb-2">
+                        <i class="fa-solid fa-calendar text-purple-600"></i> Distribution Date
+                    </label>
+                    <input type="date" name="distribution_date" id="distribution_date"
+                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+                
+                <!-- Location -->
+                <div>
+                    <label class="block text-slate-700 font-semibold mb-2">
+                        <i class="fa-solid fa-location-dot text-purple-600"></i> Location
+                    </label>
+                    <input type="text" name="location" id="location"
+                           placeholder="e.g., Barangay Hope, Bacolod City"
+                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+            </div>
+            
+            <!-- Usage Description -->
+            <div>
+                <label class="block text-slate-700 font-semibold mb-2">
+                    <i class="fa-solid fa-align-left text-purple-600"></i> Usage Description
+                </label>
+                <textarea name="usage_description" id="usage_description" rows="4"
+                          placeholder="Describe in detail how the donation was used..."
+                          class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+            </div>
+            
+            <!-- Program/Event Link -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-slate-700 font-semibold mb-2">
+                        <i class="fa-solid fa-link text-purple-600"></i> Link to Event (Optional)
+                    </label>
+                    <select name="event_id" id="event_id"
+                            class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <option value="">-- Not linked to any event --</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-slate-700 font-semibold mb-2">
+                        <i class="fa-solid fa-folder text-purple-600"></i> Program Name
+                    </label>
+                    <input type="text" name="program_name" id="program_name"
+                           placeholder="e.g., Community Feeding Program"
+                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                </div>
+            </div>
+            
+            <!-- Impact Metrics -->
+            <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                <h4 class="font-bold text-purple-800 mb-4">
+                    <i class="fa-solid fa-chart-line"></i> Impact Metrics
+                </h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-users text-purple-600"></i> Number of Beneficiaries
+                        </label>
+                        <input type="number" name="num_beneficiaries" id="num_beneficiaries" min="0" value="0"
+                               placeholder="e.g., 50"
+                               class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-slate-700 font-semibold mb-2">
+                            <i class="fa-solid fa-user-tag text-purple-600"></i> Beneficiary Type
+                        </label>
+                        <select name="beneficiary_type" id="beneficiary_type"
+                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            <option value="">Select type...</option>
+                            <option value="Families">Families</option>
+                            <option value="Children">Children</option>
+                            <option value="Seniors">Seniors</option>
+                            <option value="Youth">Youth</option>
+                            <option value="Women">Women</option>
+                            <option value="Community Members">Community Members</option>
+                            <option value="Students">Students</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Impact Description -->
+            <div>
+                <label class="block text-slate-700 font-semibold mb-2">
+                    <i class="fa-solid fa-heart text-purple-600"></i> Impact Description
+                </label>
+                <textarea name="impact_description" id="impact_description" rows="3"
+                          placeholder="Describe the positive impact created by this donation..."
+                          class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+            </div>
+            
+            <!-- Photo Upload -->
+            <div>
+                <label class="block text-slate-700 font-semibold mb-2">
+                    <i class="fa-solid fa-camera text-purple-600"></i> Photos (Optional)
+                </label>
+                <input type="file" name="photos[]" id="photos" multiple accept="image/*"
+                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500
+                              file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold
+                              file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100">
+                <p class="text-xs text-slate-500 mt-2">
+                    <i class="fa-solid fa-info-circle"></i> Upload photos showing the distribution/usage (JPG, PNG, WebP)
+                </p>
+                <div id="photoPreview" class="mt-3 grid grid-cols-3 gap-2"></div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="flex gap-3 pt-4 border-t border-slate-200">
+                <button type="button" onclick="closeTransparencyModal()" 
+                        class="flex-1 border border-slate-300 px-6 py-3 rounded-lg hover:bg-slate-50 transition font-semibold">
+                    <i class="fa-solid fa-times"></i> Cancel
+                </button>
+                <button type="submit" 
+                        class="flex-1 bg-purple-500 text-white px-6 py-3 rounded-lg hover:bg-purple-600 transition font-semibold">
+                    <i class="fa-solid fa-save"></i> Save Report
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 

@@ -13,7 +13,7 @@ unset($_SESSION['profile_success'], $_SESSION['profile_error']);
 // Fetch user data
 try {
     $stmt = $pdo->prepare(
-        "SELECT id, name, email, province, city, barangay, address_detail, profile_img, created_at 
+        "SELECT id, name, first_name, last_name, email, phone, facebook_link, province, city, barangay, address_detail, profile_img, created_at 
          FROM users WHERE id = ?"
     );
     $stmt->execute([$user_id]);
@@ -105,6 +105,24 @@ include '../templates/nav_user.php';
                                 <?php endif; ?>
                             </div>
                         </div>
+                        
+                        <?php if ($user['phone']): ?>
+                        <div class="flex items-center gap-2 text-slate-600">
+                            <i class="fa-solid fa-phone text-primary mt-1"></i>
+                            <a href="tel:<?php echo htmlspecialchars($user['phone']); ?>" class="text-primary hover:underline font-medium">
+                                <?php echo htmlspecialchars($user['phone']); ?>
+                            </a>
+                        </div>
+                        <?php endif; ?>
+                        
+                        <?php if ($user['facebook_link']): ?>
+                        <div class="flex items-center gap-2 text-slate-600">
+                            <i class="fa-brands fa-facebook text-blue-600 mt-1"></i>
+                            <a href="<?php echo htmlspecialchars($user['facebook_link']); ?>" target="_blank" class="text-blue-600 hover:underline font-medium">
+                                View Facebook Profile
+                            </a>
+                        </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -125,16 +143,28 @@ include '../templates/nav_user.php';
                     </h4>
                     
                     <div class="space-y-4">
-                        <!-- Full Name -->
-                        <div>
-                            <label class="block text-slate-700 font-semibold mb-2">
-                                <i class="fa-solid fa-user text-primary"></i> Full Name
-                            </label>
-                            <input type="text" 
-                                   name="name" 
-                                   value="<?php echo htmlspecialchars($user['name']); ?>" 
-                                   required
-                                   class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                        <!-- Name Fields - Side by Side -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-slate-700 font-semibold mb-2">
+                                    <i class="fa-solid fa-user text-primary"></i> First Name <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" 
+                                       name="first_name" 
+                                       value="<?php echo htmlspecialchars($user['first_name'] ?? ''); ?>" 
+                                       required
+                                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 font-semibold mb-2">
+                                    <i class="fa-solid fa-user text-primary"></i> Last Name <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" 
+                                       name="last_name" 
+                                       value="<?php echo htmlspecialchars($user['last_name'] ?? ''); ?>" 
+                                       required
+                                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                            </div>
                         </div>
 
                         <!-- Email (Read-only) -->
@@ -152,6 +182,114 @@ include '../templates/nav_user.php';
                                 </span>
                             </div>
                             <p class="text-xs text-slate-500 mt-1">Email cannot be changed for security reasons</p>
+                        </div>
+
+                        <!-- Contact Information - Optional Fields -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-slate-700 font-semibold mb-2">
+                                    <i class="fa-solid fa-phone text-primary"></i> Phone Number
+                                    <span class="text-slate-400 text-xs">(Optional)</span>
+                                </label>
+                                <input type="tel" 
+                                       name="phone" 
+                                       value="<?php echo htmlspecialchars($user['phone'] ?? ''); ?>" 
+                                       placeholder="e.g., 09123456789" 
+                                       maxlength="20"
+                                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 font-semibold mb-2">
+                                    <i class="fa-brands fa-facebook text-primary"></i> Facebook Link
+                                    <span class="text-slate-400 text-xs">(Optional)</span>
+                                </label>
+                                <input type="url" 
+                                       name="facebook_link" 
+                                       value="<?php echo htmlspecialchars($user['facebook_link'] ?? ''); ?>" 
+                                       placeholder="https://facebook.com/yourprofile" 
+                                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Change Password Section -->
+                <div class="mb-8">
+                    <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-200">
+                        <h4 class="text-lg font-semibold text-slate-700">
+                            Change Password
+                        </h4>
+                        <button type="button" 
+                                id="togglePasswordSection"
+                                onclick="togglePasswordFields()"
+                                class="text-primary hover:text-blue-600 transition font-semibold text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-edit"></i> <span id="togglePasswordText">Update Password</span>
+                        </button>
+                    </div>
+                    
+                    <div id="passwordFields" class="hidden space-y-4">
+                        <!-- Current Password -->
+                        <div>
+                            <label class="block text-slate-700 font-semibold mb-2">
+                                <i class="fa-solid fa-lock text-primary"></i> Current Password
+                            </label>
+                            <div class="relative">
+                                <input type="password" 
+                                       name="current_password" 
+                                       id="current_password"
+                                       class="w-full px-4 py-3 pr-10 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                                <button type="button" 
+                                        onclick="togglePasswordVisibility('current_password', 'toggleCurrentIcon')"
+                                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                                    <i class="fa-solid fa-eye" id="toggleCurrentIcon"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- New Password -->
+                        <div>
+                            <label class="block text-slate-700 font-semibold mb-2">
+                                <i class="fa-solid fa-key text-success"></i> New Password
+                            </label>
+                            <div class="relative">
+                                <input type="password" 
+                                       name="new_password" 
+                                       id="new_password"
+                                       minlength="8"
+                                       class="w-full px-4 py-3 pr-10 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                                <button type="button" 
+                                        onclick="togglePasswordVisibility('new_password', 'toggleNewIcon')"
+                                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                                    <i class="fa-solid fa-eye" id="toggleNewIcon"></i>
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">
+                                <i class="fa-solid fa-info-circle"></i> Minimum 8 characters
+                            </p>
+                        </div>
+
+                        <!-- Confirm New Password -->
+                        <div>
+                            <label class="block text-slate-700 font-semibold mb-2">
+                                <i class="fa-solid fa-check-double text-success"></i> Confirm New Password
+                            </label>
+                            <div class="relative">
+                                <input type="password" 
+                                       name="confirm_password" 
+                                       id="confirm_password"
+                                       minlength="8"
+                                       class="w-full px-4 py-3 pr-10 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition">
+                                <button type="button" 
+                                        onclick="togglePasswordVisibility('confirm_password', 'toggleConfirmIcon')"
+                                        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                                    <i class="fa-solid fa-eye" id="toggleConfirmIcon"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-slate-700">
+                            <i class="fa-solid fa-shield-halved text-primary"></i> 
+                            Leave password fields empty if you don't want to change your password
                         </div>
                     </div>
                 </div>
@@ -265,6 +403,40 @@ document.getElementById('profile-upload').addEventListener('change', function(e)
         reader.readAsDataURL(file);
     }
 });
+
+// Toggle password fields visibility
+function togglePasswordFields() {
+    const passwordFields = document.getElementById('passwordFields');
+    const toggleText = document.getElementById('togglePasswordText');
+    
+    if (passwordFields.classList.contains('hidden')) {
+        passwordFields.classList.remove('hidden');
+        toggleText.textContent = 'Cancel';
+    } else {
+        passwordFields.classList.add('hidden');
+        toggleText.textContent = 'Update Password';
+        // Clear password fields
+        document.getElementById('current_password').value = '';
+        document.getElementById('new_password').value = '';
+        document.getElementById('confirm_password').value = '';
+    }
+}
+
+// Toggle password visibility
+function togglePasswordVisibility(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
 </script>
 
 <?php include '../templates/footer_user.php'; ?>

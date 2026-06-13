@@ -9,7 +9,6 @@
             <a href="<?php echo SITE_URL; ?>/landing/index.php#events" class="text-slate-700 hover:text-primary transition">Events</a>
             <a href="<?php echo SITE_URL; ?>/landing/index.php#updates" class="text-slate-700 hover:text-primary transition">Updates</a>
             <a href="<?php echo SITE_URL; ?>/landing/about.php" class="text-slate-700 hover:text-primary transition">About</a>
-            <a href="<?php echo SITE_URL; ?>/landing/contact.php" class="text-slate-700 hover:text-primary transition">Contact</a>
             <a href="<?php echo SITE_URL; ?>/user/auth/login.php" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">Login</a>
             <a href="<?php echo SITE_URL; ?>/user/auth/signup.php" class="bg-success text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">Sign Up</a>
         </div>
@@ -25,7 +24,6 @@
             <a href="<?php echo SITE_URL; ?>/landing/index.php#events" class="text-slate-700 hover:text-primary py-2">Events</a>
             <a href="<?php echo SITE_URL; ?>/landing/index.php#updates" class="text-slate-700 hover:text-primary py-2">Updates</a>
             <a href="<?php echo SITE_URL; ?>/landing/about.php" class="text-slate-700 hover:text-primary py-2">About</a>
-            <a href="<?php echo SITE_URL; ?>/landing/contact.php" class="text-slate-700 hover:text-primary py-2">Contact</a>
             <a href="<?php echo SITE_URL; ?>/user/auth/login.php" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-center">Login</a>
             <a href="<?php echo SITE_URL; ?>/user/auth/signup.php" class="bg-success text-white px-4 py-2 rounded-lg hover:bg-green-700 text-center">Sign Up</a>
         </div>

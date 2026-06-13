@@ -72,7 +72,7 @@ CREATE TABLE events (
     province VARCHAR(100),
     city VARCHAR(100),
     category VARCHAR(50) DEFAULT 'Community',
-    status ENUM('upcoming', 'ongoing', 'finished', 'cancelled') DEFAULT 'upcoming',
+    status ENUM('upcoming', 'ongoing', 'completed', 'cancelled') DEFAULT 'upcoming',
     image1 VARCHAR(255),
     image2 VARCHAR(255),
     image3 VARCHAR(255),

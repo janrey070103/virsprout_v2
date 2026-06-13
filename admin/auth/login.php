@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         try {
             // Query admin_users table only (users and admins are now separate)
             $stmt = $pdo->prepare(
-                "SELECT id, username, email, password, name, archived 
+                "SELECT id, username, email, password, name, role, archived 
                  FROM admin_users WHERE email = ?"
             );
             $stmt->execute([$email]);
@@ -45,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $_SESSION['admin_email'] = $admin['email'];
                 $_SESSION['admin_name'] = $admin['name'] ?? $admin['username'];
                 $_SESSION['admin_username'] = $admin['username'];
+                $_SESSION['admin_role'] = $admin['role'] ?? 'staff'; // Store role in session
                 
                 header('Location: ../index.php');
                 exit();
@@ -97,11 +98,19 @@ include '../../templates/header.php';
                     <label class="block text-slate-700 font-medium mb-2">
                         <i class="fa-solid fa-lock text-primary"></i> Password
                     </label>
-                    <input type="password" 
-                           name="password" 
-                           placeholder="Enter password" 
-                           required
-                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    <div class="relative">
+                        <input type="password" 
+                               name="password" 
+                               id="admin_password"
+                               placeholder="Enter password" 
+                               required
+                               class="w-full px-4 py-3 pr-12 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <button type="button" 
+                                onclick="togglePasswordVisibility('admin_password', 'togglePasswordIcon')"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition">
+                            <i class="fa-solid fa-eye" id="togglePasswordIcon"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <button type="submit" 
@@ -126,5 +135,23 @@ include '../../templates/header.php';
         </div>
     </div>
 </div>
+
+<script>
+// Toggle password visibility
+function togglePasswordVisibility(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
+</script>
 
 <?php include '../../templates/footer.php'; ?>

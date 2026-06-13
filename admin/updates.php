@@ -6,7 +6,7 @@ require_once '../includes/admin_auth.php';
 
 // Get admin info
 $admin_id = $_SESSION['admin_id'];
-$admin_name = $_SESSION['user_name'] ?? 'Admin';
+$admin_name = $_SESSION['admin_name'] ?? 'Admin';
 
 // Handle AJAX requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_GET['action'])) {
@@ -384,7 +384,6 @@ include '../templates/nav_admin.php';
             <table class="table-auto w-full">
                 <thead>
                     <tr class="bg-gradient-to-r from-sky-500 to-sky-600 text-white">
-                        <th class="text-left p-4 font-semibold">ID</th>
                         <th class="text-left p-4 font-semibold">Title & Description</th>
                         <th class="text-left p-4 font-semibold">Image</th>
                         <th class="text-left p-4 font-semibold">Date Posted</th>
@@ -395,7 +394,7 @@ include '../templates/nav_admin.php';
                 <tbody class="divide-y divide-slate-200">
                     <?php if (empty($updates)): ?>
                         <tr>
-                            <td colspan="6" class="p-12 text-center text-slate-500">
+                            <td colspan="5" class="p-12 text-center text-slate-500">
                                 <i class="fa-solid fa-inbox text-6xl mb-3 text-slate-300"></i>
                                 <p class="text-lg font-semibold">No updates found</p>
                                 <p class="text-sm mt-1">
@@ -412,9 +411,6 @@ include '../templates/nav_admin.php';
                     <?php else: ?>
                         <?php foreach ($updates as $index => $update): ?>
                             <tr class="<?= $index % 2 === 0 ? 'bg-white' : 'bg-slate-50' ?> hover:bg-sky-50 transition">
-                                <td class="p-4 text-sm font-semibold text-slate-600">
-                                    #<?= $update['id'] ?>
-                                </td>
                                 <td class="p-4">
                                     <div class="font-semibold text-slate-800 text-sky-700"><?= htmlspecialchars($update['title']) ?></div>
                                     <div class="text-sm text-slate-500 mt-1 line-clamp-2"><?= substr(htmlspecialchars($update['content']), 0, 120) ?>...</div>
@@ -505,7 +501,7 @@ include '../templates/nav_admin.php';
             <!-- Title -->
             <div>
                 <label class="block text-slate-700 font-semibold mb-2">
-                    <i class="fa-solid fa-heading text-sky-600"></i> Title
+                    <i class="fa-solid fa-heading text-sky-600"></i> Title <span class="text-red-500">*</span>
                 </label>
                 <input type="text" 
                        id="title" 
@@ -518,7 +514,7 @@ include '../templates/nav_admin.php';
             <!-- Description -->
             <div>
                 <label class="block text-slate-700 font-semibold mb-2">
-                    <i class="fa-solid fa-align-left text-sky-600"></i> Description / Body
+                    <i class="fa-solid fa-align-left text-sky-600"></i> Description <span class="text-red-500">*</span>
                 </label>
                 <textarea id="content" 
                           name="content" 
@@ -602,6 +598,7 @@ include '../templates/nav_admin.php';
 .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }

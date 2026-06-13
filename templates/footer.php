@@ -89,13 +89,13 @@
                     </ul>
                 </div>
                 
-                <!-- Contact & Newsletter Column -->
+                <!-- Stay Connected Column -->
                 <div>
                     <h4 class="font-bold text-lg mb-4 flex items-center gap-2 text-slate-800">
                         <span class="w-1 h-6 bg-accent rounded-full"></span>
                         Stay Connected
                     </h4>
-                    <div class="space-y-3 mb-4">
+                    <div class="space-y-3">
                         <div class="flex items-start gap-3 text-slate-600">
                             <i class="fa-solid fa-location-dot text-accent mt-1"></i>
                             <span class="text-sm">Philippines</span>
@@ -107,17 +107,6 @@
                         <div class="flex items-start gap-3 text-slate-600">
                             <i class="fa-solid fa-phone text-accent mt-1"></i>
                             <span class="text-sm">09772648523</span>
-                        </div>
-                    </div>
-                    
-                    <!-- Newsletter -->
-                    <div class="mt-4">
-                        <p class="text-sm text-slate-600 mb-3">Subscribe to our newsletter</p>
-                        <div class="flex gap-2">
-                            <input type="email" placeholder="Your email" class="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
-                            <button class="px-4 py-2 bg-primary hover:bg-blue-600 text-white rounded-lg transition-colors">
-                                <i class="fa-solid fa-paper-plane"></i>
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -136,13 +125,6 @@
                     <a href="<?php echo SITE_URL; ?>/landing/terms.php" class="text-slate-600 hover:text-primary transition-colors">Terms of Service</a>
                     <a href="<?php echo SITE_URL; ?>/landing/cookies.php" class="text-slate-600 hover:text-primary transition-colors">Cookie Policy</a>
                 </div>
-            </div>
-            
-            <!-- Made with love badge -->
-            <div class="mt-6 text-center">
-                <p class="text-slate-500 text-xs flex items-center justify-center gap-2">
-                    Made with <i class="fa-solid fa-heart text-red-500 animate-pulse"></i> for a better Philippines
-                </p>
             </div>
         </div>
     </footer>

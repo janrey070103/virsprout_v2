@@ -132,13 +132,6 @@
                     </a>
                 </div>
             </div>
-            
-            <!-- Made with love badge -->
-            <div class="mt-6 text-center">
-                <p class="text-slate-500 text-xs flex items-center justify-center gap-2">
-                    Made with <i class="fa-solid fa-heart text-red-500 animate-pulse"></i> for a better Philippines
-                </p>
-            </div>
         </div>
     </footer>
     

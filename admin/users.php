@@ -197,7 +197,6 @@ include '../templates/nav_admin.php';
             <table class="table-auto w-full">
                 <thead>
                     <tr class="bg-gradient-to-r from-primary to-blue-600 text-white">
-                        <th class="text-left p-4 font-semibold">ID</th>
                         <th class="text-left p-4 font-semibold">Name</th>
                         <th class="text-left p-4 font-semibold">Email</th>
                         <th class="text-left p-4 font-semibold">Location</th>
@@ -210,7 +209,7 @@ include '../templates/nav_admin.php';
                 <tbody class="divide-y divide-slate-200">
                     <?php if (empty($users)): ?>
                         <tr>
-                            <td colspan="8" class="p-12 text-center text-slate-500">
+                            <td colspan="7" class="p-12 text-center text-slate-500">
                                 <i class="fa-solid fa-inbox text-6xl mb-3 text-slate-300"></i>
                                 <p class="text-lg font-semibold">No users found</p>
                                 <p class="text-sm mt-1">Users will appear here when they register</p>
@@ -219,9 +218,6 @@ include '../templates/nav_admin.php';
                     <?php else: ?>
                         <?php foreach ($users as $index => $user): ?>
                             <tr class="<?= $index % 2 === 0 ? 'bg-white' : 'bg-slate-50' ?> hover:bg-blue-50 transition">
-                                <td class="p-4 text-sm font-semibold text-slate-600">
-                                    #<?= $user['id'] ?>
-                                </td>
                                 <td class="p-4">
                                     <div class="font-semibold text-slate-800">
                                         <?= htmlspecialchars($user['name']) ?>
@@ -377,16 +373,24 @@ function openDetailsModal(user) {
                     </h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg">
                         <div>
-                            <label class="text-sm font-semibold text-slate-600">User ID</label>
-                            <p class="text-slate-800">#${user.id}</p>
-                        </div>
-                        <div>
                             <label class="text-sm font-semibold text-slate-600">Full Name</label>
                             <p class="text-slate-800">${user.name}</p>
                         </div>
                         <div>
                             <label class="text-sm font-semibold text-slate-600">Email</label>
                             <p class="text-slate-800">${user.email}</p>
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-slate-600">Phone Number</label>
+                            <p class="text-slate-800">
+                                ${user.phone ? `<a href="tel:${user.phone}" class="text-primary hover:underline flex items-center gap-1"><i class="fa-solid fa-phone"></i> ${user.phone}</a>` : '<span class="text-slate-400 italic">Not provided</span>'}
+                            </p>
+                        </div>
+                        <div>
+                            <label class="text-sm font-semibold text-slate-600">Facebook</label>
+                            <p class="text-slate-800">
+                                ${user.facebook_link ? `<a href="${user.facebook_link}" target="_blank" class="text-blue-600 hover:underline flex items-center gap-1"><i class="fa-brands fa-facebook"></i> View Profile</a>` : '<span class="text-slate-400 italic">Not provided</span>'}
+                            </p>
                         </div>
                         <div>
                             <label class="text-sm font-semibold text-slate-600">Verification Status</label>

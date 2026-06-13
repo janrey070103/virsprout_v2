@@ -14,18 +14,80 @@ if (!isset($_SESSION['user_id']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user_id = $_SESSION['user_id'];
-$name = sanitizeInput($_POST['name'] ?? '');
+$first_name = sanitizeInput($_POST['first_name'] ?? '');
+$last_name = sanitizeInput($_POST['last_name'] ?? '');
+$phone = sanitizeInput($_POST['phone'] ?? '');
+$facebook_link = sanitizeInput($_POST['facebook_link'] ?? '');
 $address_detail = sanitizeInput($_POST['address_detail'] ?? '');
 
+// Build full name from first_name and last_name for backward compatibility
+$name = trim($first_name . ' ' . $last_name);
+
+// Password change fields (optional)
+$current_password = $_POST['current_password'] ?? '';
+$new_password = $_POST['new_password'] ?? '';
+$confirm_password = $_POST['confirm_password'] ?? '';
+
 // Validation
-if (empty($name)) {
-    $_SESSION['profile_error'] = 'Name is required.';
+if (empty($first_name) || empty($last_name)) {
+    $_SESSION['profile_error'] = 'First name and last name are required.';
     header('Location: ../profile.php');
     exit();
 }
 
+// Password change validation (only if user is trying to change password)
+if (!empty($current_password) || !empty($new_password) || !empty($confirm_password)) {
+    // If any password field is filled, all must be filled
+    if (empty($current_password) || empty($new_password) || empty($confirm_password)) {
+        $_SESSION['profile_error'] = 'All password fields are required to change password.';
+        header('Location: ../profile.php');
+        exit();
+    }
+    
+    // Check password length
+    if (strlen($new_password) < 8) {
+        $_SESSION['profile_error'] = 'New password must be at least 8 characters long.';
+        header('Location: ../profile.php');
+        exit();
+    }
+    
+    // Check if new passwords match
+    if ($new_password !== $confirm_password) {
+        $_SESSION['profile_error'] = 'New passwords do not match.';
+        header('Location: ../profile.php');
+        exit();
+    }
+    
+    // Check if new password is same as current
+    if ($current_password === $new_password) {
+        $_SESSION['profile_error'] = 'New password must be different from current password.';
+        header('Location: ../profile.php');
+        exit();
+    }
+}
+
 try {
     $pdo->beginTransaction();
+    
+    // If password change is requested, verify current password first
+    $password_changed = false;
+    if (!empty($current_password)) {
+        // Fetch current password hash from database
+        $stmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
+        $stmt->execute([$user_id]);
+        $user = $stmt->fetch();
+        
+        if (!$user) {
+            throw new Exception('User not found.');
+        }
+        
+        // Verify current password
+        if (!password_verify($current_password, $user['password'])) {
+            throw new Exception('Current password is incorrect.');
+        }
+        
+        $password_changed = true;
+    }
     
     // Handle profile image upload
     $profile_img = null;
@@ -72,25 +134,39 @@ try {
         $profile_img = $new_filename;
     }
     
-    // Update user data
+    // Update user data (including first_name and last_name for new structure)
     if ($profile_img) {
         $stmt = $pdo->prepare(
-            "UPDATE users SET name = ?, address_detail = ?, profile_img = ? WHERE id = ?"
+            "UPDATE users SET name = ?, first_name = ?, last_name = ?, phone = ?, facebook_link = ?, address_detail = ?, profile_img = ? WHERE id = ?"
         );
-        $stmt->execute([$name, $address_detail, $profile_img, $user_id]);
+        $stmt->execute([$name, $first_name, $last_name, $phone, $facebook_link, $address_detail, $profile_img, $user_id]);
     } else {
         $stmt = $pdo->prepare(
-            "UPDATE users SET name = ?, address_detail = ? WHERE id = ?"
+            "UPDATE users SET name = ?, first_name = ?, last_name = ?, phone = ?, facebook_link = ?, address_detail = ? WHERE id = ?"
         );
-        $stmt->execute([$name, $address_detail, $user_id]);
+        $stmt->execute([$name, $first_name, $last_name, $phone, $facebook_link, $address_detail, $user_id]);
     }
     
-    // Update session name
+    // Update session name variables
     $_SESSION['user_name'] = $name;
+    $_SESSION['user_first_name'] = $first_name;
+    $_SESSION['user_last_name'] = $last_name;
+    
+    // Update password if requested
+    if ($password_changed) {
+        $new_password_hash = password_hash($new_password, PASSWORD_DEFAULT);
+        $stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $stmt->execute([$new_password_hash, $user_id]);
+        error_log("Password changed successfully for user ID: $user_id");
+    }
     
     $pdo->commit();
     
-    $_SESSION['profile_success'] = 'Profile updated successfully!';
+    if ($password_changed) {
+        $_SESSION['profile_success'] = 'Profile and password updated successfully!';
+    } else {
+        $_SESSION['profile_success'] = 'Profile updated successfully!';
+    }
     
 } catch (Exception $e) {
     if ($pdo->inTransaction()) {

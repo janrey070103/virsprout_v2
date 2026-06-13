@@ -1,24 +1,24 @@
 <?php
-// Admin Dashboard
+
 require_once '../includes/config.php';
 require_once '../includes/db.php';
-require_once '../includes/admin_auth.php'; // Secure authentication check
+require_once '../includes/admin_auth.php'; 
 
-// Fetch dashboard statistics
+
 try {
-    // Total Donations (all types)
+
     $stmt = $pdo->query("SELECT COUNT(*) as total FROM donations WHERE archived = 0");
     $totalDonations = $stmt->fetch()['total'];
     
-    // Total Users (registered donors/volunteers) - all users in users table
+
     $stmt = $pdo->query("SELECT COUNT(*) as total FROM users");
     $totalUsers = $stmt->fetch()['total'];
     
-    // Active Events
+
     $stmt = $pdo->query("SELECT COUNT(*) as total FROM events WHERE archived = 0 AND status != 'cancelled'");
     $totalEvents = $stmt->fetch()['total'];
     
-    // Total Approved Volunteers (count actual people including org members)
+
     $stmt = $pdo->query(
         "SELECT SUM(
             CASE 
@@ -104,10 +104,18 @@ include '../templates/nav_admin.php';
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <!-- In-Kind Donations by Category -->
         <div class="bg-white p-4 shadow rounded-lg">
-            <h3 class="text-sky-700 font-semibold mb-4 flex items-center gap-2">
-                <i class="fa-solid fa-chart-bar"></i>
-                In-Kind Donations by Category
-            </h3>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sky-700 font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-chart-bar"></i>
+                    In-Kind Donations by Category
+                </h3>
+                <a href="export_chart_data.php?chart=in_kind_donations" 
+                   class="bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-sm hover:shadow-md"
+                   title="Export to CSV">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>Export CSV</span>
+                </a>
+            </div>
             <div class="h-80">
                 <canvas id="inKindChart"></canvas>
             </div>
@@ -115,10 +123,18 @@ include '../templates/nav_admin.php';
 
         <!-- Resource Needs by Category -->
         <div class="bg-white p-4 shadow rounded-lg">
-            <h3 class="text-sky-700 font-semibold mb-4 flex items-center gap-2">
-                <i class="fa-solid fa-chart-column"></i>
-                Resource Needs by Category
-            </h3>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sky-700 font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-chart-column"></i>
+                    Resource Needs by Category
+                </h3>
+                <a href="export_chart_data.php?chart=resource_needs" 
+                   class="bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-sm hover:shadow-md"
+                   title="Export to CSV">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>Export CSV</span>
+                </a>
+            </div>
             <div class="h-80">
                 <canvas id="resourceNeedsChart"></canvas>
             </div>
@@ -126,10 +142,18 @@ include '../templates/nav_admin.php';
 
         <!-- Donation Type Distribution -->
         <div class="bg-white p-4 shadow rounded-lg">
-            <h3 class="text-sky-700 font-semibold mb-4 flex items-center gap-2">
-                <i class="fa-solid fa-chart-pie"></i>
-                Donation Type Distribution
-            </h3>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sky-700 font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    Donation Type Distribution
+                </h3>
+                <a href="export_chart_data.php?chart=donation_types" 
+                   class="bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-sm hover:shadow-md"
+                   title="Export to CSV">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>Export CSV</span>
+                </a>
+            </div>
             <div class="h-80">
                 <canvas id="donationTypeChart"></canvas>
             </div>
@@ -137,10 +161,18 @@ include '../templates/nav_admin.php';
 
         <!-- Volunteer Count by Event -->
         <div class="bg-white p-4 shadow rounded-lg">
-            <h3 class="text-sky-700 font-semibold mb-4 flex items-center gap-2">
-                <i class="fa-solid fa-chart-pie"></i>
-                Volunteer Count by Event
-            </h3>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sky-700 font-semibold flex items-center gap-2">
+                    <i class="fa-solid fa-chart-bar"></i>
+                    Volunteer Count by Event
+                </h3>
+                <a href="export_chart_data.php?chart=volunteers_by_event" 
+                   class="bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 shadow-sm hover:shadow-md"
+                   title="Export to CSV">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>Export CSV</span>
+                </a>
+            </div>
             <div class="h-80">
                 <canvas id="volunteerChart"></canvas>
             </div>
@@ -488,35 +520,83 @@ function initializeCharts(data) {
         }
     });
 
-    // 4. Volunteer Count by Event (Pie Chart)
+    // 4. Volunteer Count by Event (Horizontal Bar Chart - Better for multiple events)
     const volunteerCtx = document.getElementById('volunteerChart').getContext('2d');
     if (charts.volunteer) charts.volunteer.destroy();
     
-    const volunteerLabels = Object.keys(data.volunteersByEvent);
-    const volunteerData = Object.values(data.volunteersByEvent);
+    const volunteerEntries = Object.entries(data.volunteersByEvent)
+        .sort((a, b) => b[1] - a[1]) // Sort by count descending
+        .slice(0, 10); // Show top 10 events
+    
+    const volunteerLabels = volunteerEntries.map(([label]) => {
+        // Truncate long event names for better readability
+        return label.length > 30 ? label.substring(0, 30) + '...' : label;
+    });
+    const volunteerData = volunteerEntries.map(([, count]) => count);
     
     charts.volunteer = new Chart(volunteerCtx, {
-        type: 'pie',
+        type: 'bar',
         data: {
             labels: volunteerLabels.length > 0 ? volunteerLabels : ['No Events'],
             datasets: [{
+                label: 'Volunteers',
                 data: volunteerData.length > 0 ? volunteerData : [0],
-                backgroundColor: [
-                    '#3B82F6', '#10B981', '#F59E0B', '#EF4444', 
-                    '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16'
-                ],
-                borderWidth: 2,
-                borderColor: '#fff'
+                backgroundColor: '#10B981',
+                borderRadius: 6,
+                borderWidth: 0,
+                barThickness: 25,
+                maxBarThickness: 30
             }]
         },
         options: {
-            ...chartOptions,
+            indexAxis: 'y', // Horizontal bars
+            responsive: true,
+            maintainAspectRatio: false,
             plugins: {
-                ...chartOptions.plugins,
                 legend: {
-                    position: 'bottom',
-                    labels: { padding: 15, font: { size: 11 } }
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    padding: 12,
+                    titleFont: { size: 14 },
+                    bodyFont: { size: 13 },
+                    borderColor: 'rgba(16, 185, 129, 0.5)',
+                    borderWidth: 1,
+                    callbacks: {
+                        label: function(context) {
+                            return ` ${context.parsed.x} volunteers`;
+                        }
+                    }
                 }
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0,
+                        font: { size: 11 },
+                        color: '#64748B'
+                    },
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.05)',
+                        drawBorder: false
+                    }
+                },
+                y: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        font: { size: 11 },
+                        color: '#475569',
+                        autoSkip: false
+                    }
+                }
+            },
+            animation: {
+                duration: 750,
+                easing: 'easeInOutQuart'
             }
         }
     });

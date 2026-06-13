@@ -61,6 +61,45 @@ function getUserName() {
 }
 
 /**
+ * Get current user's first name
+ * @return string|null
+ */
+function getUserFirstName() {
+    return isUserLoggedIn() ? ($_SESSION['user_first_name'] ?? null) : null;
+}
+
+/**
+ * Get current user's last name
+ * @return string|null
+ */
+function getUserLastName() {
+    return isUserLoggedIn() ? ($_SESSION['user_last_name'] ?? null) : null;
+}
+
+/**
+ * Parse a full name into first name and last name
+ * @param string $fullName
+ * @return array ['first_name' => string, 'last_name' => string]
+ */
+function parseFullName($fullName) {
+    $parts = explode(' ', trim($fullName), 2);
+    return [
+        'first_name' => $parts[0] ?? '',
+        'last_name' => $parts[1] ?? ''
+    ];
+}
+
+/**
+ * Build full name from first and last name
+ * @param string $firstName
+ * @param string $lastName
+ * @return string
+ */
+function buildFullName($firstName, $lastName) {
+    return trim($firstName . ' ' . $lastName);
+}
+
+/**
  * Validate user session
  * Checks if session is still valid and user exists
  * @param PDO $pdo Database connection

@@ -69,37 +69,53 @@ try {
     $google_id = $google_user['id'];
     $email = $google_user['email'];
     $name = $google_user['name'] ?? $google_user['email'];
-    $verified_email = $google_user['verified_email'] ?? true;
+    $verified_email = $google_user['verified_email'] ?? false;
+    
+    // CRITICAL: Check if Google email is verified
+    if (!$verified_email) {
+        $_SESSION['login_error'] = 'Your Google account email is not verified. Please verify your email with Google first.';
+        header('Location: login.php');
+        exit();
+    }
     
     // Check if this Google account is already linked to a user
-    $stmt = $pdo->prepare("SELECT id, name, email, archived FROM users WHERE google_id = ?");
+    $stmt = $pdo->prepare("SELECT id, name, first_name, last_name, email, email_verified, archived FROM users WHERE google_id = ?");
     $stmt->execute([$google_id]);
     $existing_google_user = $stmt->fetch();
     
     if ($existing_google_user) {
-        // Google account already exists
+        // Google account already exists in our database
         if ($existing_google_user['archived'] == 1) {
             $_SESSION['login_error'] = 'This account has been deactivated. Please contact support.';
             header('Location: login.php');
             exit();
         }
         
-        // Log in existing user (all users in users table are regular users)
+        // Check if user is verified in our system
+        if ($existing_google_user['email_verified'] == 0) {
+            $_SESSION['login_error'] = 'Your account is not verified. Please complete the email verification process first.';
+            header('Location: login.php');
+            exit();
+        }
+        
+        // Log in existing verified user
         $_SESSION['user_id'] = $existing_google_user['id'];
         $_SESSION['user_email'] = $existing_google_user['email'];
         $_SESSION['user_name'] = $existing_google_user['name'];
+        $_SESSION['user_first_name'] = $existing_google_user['first_name'] ?? '';
+        $_SESSION['user_last_name'] = $existing_google_user['last_name'] ?? '';
         
         header('Location: ../home.php');
         exit();
     }
     
     // Check if email already exists (linked to password-based account)
-    $stmt = $pdo->prepare("SELECT id, name, google_id, archived FROM users WHERE email = ?");
+    $stmt = $pdo->prepare("SELECT id, name, first_name, last_name, email_verified, google_id, archived FROM users WHERE email = ?");
     $stmt->execute([$email]);
     $existing_email_user = $stmt->fetch();
     
     if ($existing_email_user) {
-        // Email exists but not linked to Google
+        // Email exists in our system
         if ($existing_email_user['google_id']) {
             // This should not happen (already checked above), but handle it
             $_SESSION['login_error'] = 'This Google account is already associated with another user account.';
@@ -107,8 +123,15 @@ try {
             exit();
         }
         
-        // Link Google account to existing email-based account
-        $stmt = $pdo->prepare("UPDATE users SET google_id = ?, oauth_provider = 'google', email_verified = 1 WHERE id = ?");
+        // Check if the existing email-based account is verified
+        if ($existing_email_user['email_verified'] == 0) {
+            $_SESSION['login_error'] = 'Your account exists but is not verified. Please verify your email through the regular login process first.';
+            header('Location: login.php');
+            exit();
+        }
+        
+        // Link Google account to existing verified email-based account
+        $stmt = $pdo->prepare("UPDATE users SET google_id = ?, oauth_provider = 'google' WHERE id = ?");
         $stmt->execute([$google_id, $existing_email_user['id']]);
         
         if ($existing_email_user['archived'] == 1) {
@@ -121,29 +144,17 @@ try {
         $_SESSION['user_id'] = $existing_email_user['id'];
         $_SESSION['user_email'] = $email;
         $_SESSION['user_name'] = $existing_email_user['name'];
+        $_SESSION['user_first_name'] = $existing_email_user['first_name'] ?? '';
+        $_SESSION['user_last_name'] = $existing_email_user['last_name'] ?? '';
         
         header('Location: ../home.php');
         exit();
     }
     
-    // New user - create account with Google (users table only)
-    // No password needed for OAuth users
-    $random_password = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
-    
-    $stmt = $pdo->prepare(
-        "INSERT INTO users (name, email, password, google_id, oauth_provider, email_verified, created_at) 
-         VALUES (?, ?, ?, ?, 'google', 1, NOW())"
-    );
-    $stmt->execute([$name, $email, $random_password, $google_id]);
-    $new_user_id = $pdo->lastInsertId();
-    
-    // Log in the new user
-    $_SESSION['user_id'] = $new_user_id;
-    $_SESSION['user_email'] = $email;
-    $_SESSION['user_name'] = $name;
-    
-    // Redirect to user home (could also redirect to profile completion page)
-    header('Location: ../home.php');
+    // BLOCK: User does not exist in our system
+    // Google OAuth can only be used to login to accounts that were first created via signup
+    $_SESSION['login_error'] = 'No account found with this email. Please sign up first using the regular registration form before using Google login.';
+    header('Location: login.php');
     exit();
     
 } catch (Exception $e) {

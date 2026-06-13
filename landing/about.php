@@ -312,22 +312,35 @@ include '../templates/nav_public.php';
     </div>
 </section>
 
-<!-- Call to Action -->
-<section class="py-16 bg-gradient-to-r from-primary to-blue-600 text-white">
-    <div class="container mx-auto px-4 text-center">
-        <h2 class="text-4xl font-bold mb-4">Join Us in Making a Difference</h2>
-        <p class="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
-            Your support can transform lives. Whether through donations or volunteering, every contribution counts.
-        </p>
-        <div class="flex flex-wrap justify-center gap-4">
-            <a href="<?php echo SITE_URL; ?>/user/donate.php" 
-               class="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-blue-50 transition-all shadow-lg hover:shadow-xl hover:scale-105">
-                <i class="fa-solid fa-hand-holding-dollar"></i> Donate Now
-            </a>
-            <a href="<?php echo SITE_URL; ?>/user/volunteer.php" 
-               class="bg-success text-white px-8 py-4 rounded-lg font-bold hover:bg-green-700 transition-all shadow-lg hover:shadow-xl hover:scale-105">
-                <i class="fa-solid fa-handshake"></i> Volunteer With Us
-            </a>
+<!-- Organizational Chart Section -->
+<section class="py-16 bg-gradient-to-br from-slate-50 to-blue-50">
+    <div class="container mx-auto px-4">
+        <div class="max-w-6xl mx-auto">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-bold text-slate-800 mb-4">
+                    <i class="fa-solid fa-sitemap text-primary"></i> Organizational Chart 2025
+                </h2>
+                <p class="text-slate-600 text-lg">Our leadership structure and team hierarchy</p>
+                <div class="w-24 h-1 bg-gradient-to-r from-primary to-success mx-auto rounded-full mt-4"></div>
+            </div>
+            
+            <!-- Chart Container -->
+            <div class="bg-white rounded-2xl shadow-xl p-8 overflow-hidden">
+                <div class="flex justify-center items-center">
+                    <img src="<?php echo SITE_URL; ?>/assets/img/ORGANIZATIONALCHART.png" 
+                         alt="Virlanie FAITH Organizational Chart 2025" 
+                         class="w-full h-auto max-w-5xl rounded-lg shadow-md hover:shadow-xl transition-shadow duration-300"
+                         loading="lazy">
+                </div>
+            </div>
+            
+            <!-- Optional: Key Personnel Highlight -->
+            <div class="mt-8 bg-gradient-to-r from-primary to-blue-600 rounded-xl p-6 text-white text-center">
+                <p class="text-lg">
+                    <i class="fa-solid fa-info-circle mr-2"></i>
+                    Led by our dedicated team of professionals committed to transforming young lives
+                </p>
+            </div>
         </div>
     </div>
 </section>
@@ -404,6 +417,26 @@ include '../templates/nav_public.php';
                     Dedicated to creating technology solutions that make a positive impact
                 </p>
             </div>
+        </div>
+    </div>
+</section>
+
+<!-- Call to Action -->
+<section class="py-16 bg-gradient-to-r from-primary to-blue-600 text-white">
+    <div class="container mx-auto px-4 text-center">
+        <h2 class="text-4xl font-bold mb-4">Join Us in Making a Difference</h2>
+        <p class="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
+            Your support can transform lives. Whether through donations or volunteering, every contribution counts.
+        </p>
+        <div class="flex flex-wrap justify-center gap-4">
+            <a href="<?php echo SITE_URL; ?>/user/donate.php" 
+               class="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-blue-50 transition-all shadow-lg hover:shadow-xl hover:scale-105">
+                <i class="fa-solid fa-hand-holding-dollar"></i> Donate Now
+            </a>
+            <a href="<?php echo SITE_URL; ?>/user/volunteer.php" 
+               class="bg-success text-white px-8 py-4 rounded-lg font-bold hover:bg-green-700 transition-all shadow-lg hover:shadow-xl hover:scale-105">
+                <i class="fa-solid fa-handshake"></i> Volunteer With Us
+            </a>
         </div>
     </div>
 </section>

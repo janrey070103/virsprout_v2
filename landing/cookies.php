@@ -6,7 +6,7 @@ require_once '../includes/db.php';
 include '../templates/header.php';
 
 // Smart navigation: Show user nav if logged in, public nav if not
-if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) {
     include '../templates/nav_user.php';
 } else {
     include '../templates/nav_public.php';
@@ -128,6 +128,65 @@ if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
                             These cookies allow the website to remember choices you make (such as language preferences) and provide enhanced, personalized features.
                         </p>
                     </div>
+                </div>
+                
+                <!-- Specific Cookies List -->
+                <div class="bg-slate-50 border-l-4 border-slate-600 p-4 rounded-r-lg mt-4">
+                    <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-list text-slate-600"></i>
+                        Specific Cookies We Use
+                    </h3>
+                    <ul class="list-none space-y-2.5">
+                        <li class="flex items-start gap-3">
+                            <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <i class="fa-solid fa-key text-primary text-xs"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-slate-800 text-sm">PHPSESSID (Essential)</h4>
+                                <p class="text-slate-600 text-xs">Session identifier, expires on browser close</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <div class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <i class="fa-solid fa-user-check text-purple-600 text-xs"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-slate-800 text-sm">remember_token (Functional)</h4>
+                                <p class="text-slate-600 text-xs">Keeps you logged in, expires after 30 days</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <i class="fa-solid fa-bell text-success text-xs"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-slate-800 text-sm">Notification preferences (Functional)</h4>
+                                <p class="text-slate-600 text-xs">Remembers notification settings and preferences</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+                
+                <!-- Real-time Features -->
+                <div class="bg-sky-50 border-l-4 border-sky-500 p-4 rounded-r-lg mt-4">
+                    <h3 class="font-bold text-slate-800 mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-sky-600"></i>
+                        Real-time Features
+                    </h3>
+                    <ul class="list-none space-y-1.5 text-sm">
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-signal text-sky-600 mt-0.5 text-xs"></i>
+                            <span class="text-slate-700">We use Server-Sent Events (SSE) for live notifications</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-link text-sky-600 mt-0.5 text-xs"></i>
+                            <span class="text-slate-700">Your browser maintains a connection to receive instant updates</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-sliders text-sky-600 mt-0.5 text-xs"></i>
+                            <span class="text-slate-700">Notification preferences can be managed in your account settings</span>
+                        </li>
+                    </ul>
                 </div>
             </section>
 
@@ -271,7 +330,7 @@ if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
         <div class="text-center mt-6">
             <?php
             // Smart redirect: User home if logged in, landing page if not
-            $home_url = isset($_SESSION['user_id']) && $_SESSION['role'] === 'user' 
+            $home_url = (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id']))
                 ? SITE_URL . '/user/home.php' 
                 : SITE_URL . '/landing/index.php';
             ?>
@@ -285,7 +344,7 @@ if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
 
 <?php 
 // Smart footer: Show user footer if logged in, public footer if not
-if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) {
     include '../templates/footer_user.php';
 } else {
     include '../templates/footer.php';

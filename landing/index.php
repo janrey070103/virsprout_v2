@@ -35,7 +35,7 @@ include '../templates/nav_public.php';
             <h2 class="text-3xl font-bold text-center text-primary mb-6">
                 <i class="fa-solid fa-calendar-days"></i> Event Calendar
             </h2>
-            <div id="calendar" class="max-w-4xl mx-auto bg-white p-4 shadow-lg rounded-lg"></div>
+            <div id="calendar" class="max-w-5xl mx-auto bg-white p-6 shadow-2xl rounded-2xl border border-slate-100"></div>
         </div>
 
         <!-- Upcoming Events -->
@@ -43,55 +43,87 @@ include '../templates/nav_public.php';
             <h2 class="text-3xl font-bold text-center text-primary mb-6">
                 <i class="fa-solid fa-calendar-check"></i> Upcoming Events
             </h2>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-7xl mx-auto">
                 <?php
                 try {
-                    // Check if start_date column exists, fallback to event_date or created_at
-                    $stmt = $pdo->query("SELECT * FROM events WHERE archived = 0 ORDER BY created_at DESC LIMIT 3");
+                    // Fetch only upcoming events (start_date >= today) ordered by start_date, limit to 3 most recent
+                    $stmt = $pdo->query("SELECT * FROM events WHERE archived = 0 AND (start_date >= CURDATE() OR start_date IS NULL) ORDER BY start_date ASC, created_at DESC LIMIT 3");
                     $events = $stmt->fetchAll();
                     
                     if (count($events) > 0) {
-                        foreach($events as $row) { ?>
-                            <div class="bg-white shadow-lg rounded-lg overflow-hidden hover:shadow-xl transition transform hover:-translate-y-1">
-                                <?php if(!empty($row['image_path'])): ?>
-                                    <img src="<?php echo SITE_URL; ?>/uploads/events/<?php echo htmlspecialchars($row['image_path']); ?>" 
-                                         class="h-48 w-full object-cover" 
-                                         alt="<?php echo htmlspecialchars($row['title']); ?>">
-                                <?php elseif(!empty($row['image_url'])): ?>
-                                    <img src="<?php echo htmlspecialchars($row['image_url']); ?>" 
-                                         class="h-48 w-full object-cover" 
-                                         alt="<?php echo htmlspecialchars($row['title']); ?>">
+                        foreach($events as $row) { 
+                            // Determine which image to display (priority: image1, image2, image3, image4, image_path, image_url)
+                            $coverImage = null;
+                            $isUrl = false;
+                            
+                            if (!empty($row['image1'])) {
+                                // Check if image1 is a URL or file path
+                                if (filter_var($row['image1'], FILTER_VALIDATE_URL)) {
+                                    $coverImage = $row['image1'];
+                                    $isUrl = true;
+                                } else {
+                                    $coverImage = $row['image1'];
+                                    $isUrl = false;
+                                }
+                            } elseif (!empty($row['image2'])) {
+                                $coverImage = $row['image2'];
+                                $isUrl = !filter_var($row['image2'], FILTER_VALIDATE_URL) ? false : true;
+                            } elseif (!empty($row['image3'])) {
+                                $coverImage = $row['image3'];
+                                $isUrl = !filter_var($row['image3'], FILTER_VALIDATE_URL) ? false : true;
+                            } elseif (!empty($row['image4'])) {
+                                $coverImage = $row['image4'];
+                                $isUrl = !filter_var($row['image4'], FILTER_VALIDATE_URL) ? false : true;
+                            } elseif (!empty($row['image_path'])) {
+                                $coverImage = $row['image_path'];
+                                $isUrl = false;
+                            } elseif (!empty($row['image_url'])) {
+                                $coverImage = $row['image_url'];
+                                $isUrl = true;
+                            }
+                            ?>
+                            <div class="bg-white shadow-lg rounded-lg overflow-hidden hover:shadow-xl transition">
+                                <?php if($coverImage): ?>
+                                    <?php if($isUrl): ?>
+                                        <img src="<?php echo htmlspecialchars($coverImage); ?>" 
+                                             class="w-full h-48 object-cover" 
+                                             alt="<?php echo htmlspecialchars($row['title']); ?>">
+                                    <?php else: ?>
+                                        <img src="<?php echo SITE_URL; ?>/uploads/events/<?php echo htmlspecialchars($coverImage); ?>" 
+                                             class="w-full h-48 object-cover" 
+                                             alt="<?php echo htmlspecialchars($row['title']); ?>">
+                                    <?php endif; ?>
                                 <?php else: ?>
-                                    <div class="h-48 w-full bg-gradient-to-br from-primary to-blue-300 flex items-center justify-center">
+                                    <div class="w-full h-48 bg-gradient-to-br from-primary to-blue-300 flex items-center justify-center">
                                         <i class="fa-solid fa-calendar-days text-white text-6xl"></i>
                                     </div>
                                 <?php endif; ?>
-                                <div class="p-4">
-                                    <h3 class="text-xl font-semibold text-primary mb-2">
+                                <div class="p-6">
+                                    <h3 class="font-semibold text-slate-800 text-lg mb-2">
                                         <?php echo htmlspecialchars($row['title']); ?>
                                     </h3>
                                     <p class="text-slate-600 text-sm mb-3">
-                                        <?php echo htmlspecialchars(substr($row['description'] ?? 'No description', 0, 100)); ?>...
+                                        <?php echo htmlspecialchars(substr($row['description'] ?? 'No description', 0, 150)); ?>...
                                     </p>
-                                    <div class="flex items-center gap-4 text-sm text-slate-500">
-                                        <span>
+                                    <div class="flex flex-col gap-2 mb-3">
+                                        <p class="text-xs text-slate-500 flex items-center gap-2">
                                             <i class="fa-solid fa-calendar-days text-primary"></i> 
                                             <?php 
                                             // Try different date fields
                                             $display_date = $row['start_date'] ?? $row['event_date'] ?? $row['created_at'] ?? date('Y-m-d');
-                                            echo date('M d, Y', strtotime($display_date)); 
+                                            echo date('F j, Y', strtotime($display_date)); 
                                             ?>
-                                        </span>
+                                        </p>
                                         <?php if(!empty($row['location'])): ?>
-                                            <span>
+                                            <p class="text-xs text-slate-500 flex items-center gap-2">
                                                 <i class="fa-solid fa-location-dot text-accent"></i> 
                                                 <?php echo htmlspecialchars($row['location']); ?>
-                                            </span>
+                                            </p>
                                         <?php endif; ?>
                                     </div>
                                     <a href="<?php echo SITE_URL; ?>/user/volunteer.php" 
-                                       class="mt-4 block text-center bg-success text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
-                                        <i class="fa-solid fa-hand-holding-heart"></i> Volunteer
+                                       class="inline-flex items-center gap-2 bg-success text-white px-4 py-2 rounded-lg hover:bg-green-700 transition text-sm font-semibold">
+                                        <i class="fa-solid fa-hand-holding-heart"></i> Volunteer Now
                                     </a>
                                 </div>
                             </div>
@@ -118,21 +150,37 @@ include '../templates/nav_public.php';
             <h2 class="text-3xl font-bold text-center text-success mb-6">
                 <i class="fa-solid fa-newspaper"></i> Latest Charity Updates
             </h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-7xl mx-auto">
                 <?php
                 try {
-                    $updates = $pdo->query("SELECT * FROM charity_updates WHERE archived = 0 ORDER BY created_at DESC LIMIT 4");
+                    // Fetch only 3 most recent charity updates
+                    $updates = $pdo->query("SELECT * FROM charity_updates WHERE archived = 0 ORDER BY created_at DESC LIMIT 3");
                     $updatesList = $updates->fetchAll();
                     
                     if (count($updatesList) > 0) {
-                        foreach($updatesList as $up) { ?>
-                            <div class="bg-white shadow-lg rounded-lg p-6 flex gap-4 items-start hover:shadow-xl transition">
-                                <div class="flex-shrink-0">
-                                    <div class="w-12 h-12 bg-accent bg-opacity-10 rounded-full flex items-center justify-center">
-                                        <i class="fa-solid fa-newspaper text-accent text-xl"></i>
-                                    </div>
-                                </div>
-                                <div class="flex-1">
+                        foreach($updatesList as $up) { 
+                            // Check if update has a cover image
+                            $hasCoverImage = !empty($up['image']);
+                            $isUrl = false;
+                            
+                            if ($hasCoverImage) {
+                                // Check if it's a URL or file path
+                                $isUrl = filter_var($up['image'], FILTER_VALIDATE_URL);
+                            }
+                            ?>
+                            <div class="bg-white shadow-lg rounded-lg overflow-hidden hover:shadow-xl transition">
+                                <?php if($hasCoverImage): ?>
+                                    <?php if($isUrl): ?>
+                                        <img src="<?php echo htmlspecialchars($up['image']); ?>" 
+                                             class="w-full h-48 object-cover" 
+                                             alt="<?php echo htmlspecialchars($up['title']); ?>">
+                                    <?php else: ?>
+                                        <img src="<?php echo SITE_URL; ?>/uploads/updates/<?php echo htmlspecialchars($up['image']); ?>" 
+                                             class="w-full h-48 object-cover" 
+                                             alt="<?php echo htmlspecialchars($up['title']); ?>">
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                                <div class="p-6">
                                     <h3 class="font-semibold text-slate-800 text-lg mb-2">
                                         <?php echo htmlspecialchars($up['title']); ?>
                                     </h3>
@@ -147,7 +195,7 @@ include '../templates/nav_public.php';
                             </div>
                         <?php }
                     } else { ?>
-                        <div class="col-span-2 text-center py-12">
+                        <div class="col-span-3 text-center py-12">
                             <i class="fa-solid fa-inbox text-slate-300 text-6xl mb-4"></i>
                             <p class="text-slate-500 text-lg">No updates available at the moment.</p>
                         </div>
@@ -155,7 +203,7 @@ include '../templates/nav_public.php';
                 } catch (PDOException $e) {
                     error_log("Landing page updates error: " . $e->getMessage());
                     ?>
-                    <div class="col-span-2 text-center py-12">
+                    <div class="col-span-3 text-center py-12">
                         <i class="fa-solid fa-exclamation-triangle text-yellow-400 text-6xl mb-4"></i>
                         <p class="text-slate-500 text-lg">Updates will be available soon!</p>
                     </div>
@@ -193,7 +241,7 @@ include '../templates/nav_public.php';
 <style>
 /* Calendar Container */
 #calendar {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 /* Remove uppercase transformation from event titles */
@@ -201,111 +249,238 @@ include '../templates/nav_public.php';
     text-transform: none !important;
     font-weight: 600;
     font-size: 0.8125rem;
-    line-height: 1.2;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
 }
 
-/* Event styling */
+/* Event styling - Enhanced */
 .fc-event {
     border: none !important;
-    padding: 3px 6px;
-    border-radius: 6px;
+    padding: 4px 8px;
+    border-radius: 0.5rem;
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
+    font-weight: 500;
+    background: linear-gradient(135deg, var(--fc-event-bg-color) 0%, var(--fc-event-bg-color) 100%);
 }
 
 .fc-event:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px) scale(1.02);
+    z-index: 100;
 }
 
-/* Calendar header buttons */
+.fc-event:active {
+    transform: translateY(-1px) scale(1.01);
+}
+
+/* Calendar header toolbar */
+.fc-toolbar {
+    margin-bottom: 1.5rem !important;
+    padding: 0.5rem;
+    background: linear-gradient(to bottom, #F8FAFC, #FFFFFF);
+    border-radius: 1rem;
+    border: 1px solid #E2E8F0;
+}
+
+/* Calendar header buttons - Enhanced with Tailwind-like styling */
 .fc-button {
-    background-color: #3B82F6 !important;
-    border-color: #3B82F6 !important;
+    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%) !important;
+    border: none !important;
     text-transform: capitalize !important;
     font-weight: 600 !important;
-    padding: 0.5rem 1rem !important;
-    border-radius: 0.5rem !important;
-    transition: all 0.2s ease !important;
-    box-shadow: 0 1px 3px rgba(59, 130, 246, 0.2) !important;
+    padding: 0.625rem 1.25rem !important;
+    border-radius: 0.75rem !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.25), 0 2px 4px -2px rgba(59, 130, 246, 0.2) !important;
+    letter-spacing: 0.025em;
+    font-size: 0.9375rem !important;
 }
 
-.fc-button:hover {
-    background-color: #2563EB !important;
-    border-color: #2563EB !important;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4) !important;
+.fc-button:hover:not(:disabled) {
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.35), 0 4px 6px -4px rgba(59, 130, 246, 0.3) !important;
 }
 
-.fc-button:active {
-    background-color: #1D4ED8 !important;
-    border-color: #1D4ED8 !important;
+.fc-button:active:not(:disabled) {
+    background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%) !important;
     transform: translateY(0);
+    box-shadow: 0 2px 4px -1px rgba(59, 130, 246, 0.2) !important;
 }
 
 .fc-button-primary:disabled {
-    background-color: #9CA3AF !important;
-    border-color: #9CA3AF !important;
-    opacity: 0.6;
+    background: linear-gradient(135deg, #D1D5DB 0%, #9CA3AF 100%) !important;
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none !important;
 }
 
-/* Today button */
+.fc-button-active {
+    background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%) !important;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Today button - Enhanced */
 .fc-today-button {
-    background-color: #10B981 !important;
-    border-color: #10B981 !important;
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
+    border: none !important;
+    box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.25), 0 2px 4px -2px rgba(16, 185, 129, 0.2) !important;
 }
 
-.fc-today-button:hover {
-    background-color: #059669 !important;
-    border-color: #059669 !important;
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4) !important;
+.fc-today-button:hover:not(:disabled) {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.35), 0 4px 6px -4px rgba(16, 185, 129, 0.3) !important;
 }
 
-/* Calendar title */
+.fc-today-button:active:not(:disabled) {
+    background: linear-gradient(135deg, #047857 0%, #065F46 100%) !important;
+}
+
+/* Calendar title - Enhanced */
 .fc-toolbar-title {
-    font-size: 1.75rem !important;
+    font-size: 1.875rem !important;
     font-weight: 700 !important;
-    color: #1E293B;
+    color: #0F172A;
+    letter-spacing: -0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-/* Today's date highlight */
+/* Today's date highlight - Enhanced */
 .fc-day-today {
-    background-color: #EFF6FF !important;
+    background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%) !important;
+    position: relative;
 }
 
-/* Day headers */
+.fc-day-today::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #3B82F6, #2563EB);
+    border-radius: 0.25rem 0.25rem 0 0;
+}
+
+/* Day headers - Enhanced */
 .fc-col-header-cell {
+    background: linear-gradient(to bottom, #F1F5F9, #F8FAFC);
+    font-weight: 700;
+    color: #334155;
+    padding: 1rem 0;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    border-bottom: 2px solid #E2E8F0;
+}
+
+/* Day cells - Enhanced */
+.fc-daygrid-day {
+    transition: background-color 0.2s ease;
+}
+
+.fc-daygrid-day:hover {
     background-color: #F8FAFC;
-    font-weight: 600;
-    color: #475569;
-    padding: 0.75rem 0;
 }
 
-/* Day numbers */
+/* Day numbers - Enhanced */
 .fc-daygrid-day-number {
-    color: #64748B;
-    font-weight: 500;
-    padding: 0.5rem;
+    color: #475569;
+    font-weight: 600;
+    padding: 0.625rem;
+    font-size: 0.9375rem;
+    transition: all 0.2s ease;
 }
 
-/* More link styling */
+.fc-day-today .fc-daygrid-day-number {
+    color: #3B82F6;
+    font-weight: 700;
+    background: white;
+    border-radius: 0.5rem;
+    width: 2rem;
+    height: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.15);
+}
+
+/* More link styling - Enhanced */
 .fc-more-link {
     color: #3B82F6 !important;
-    font-weight: 500;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    transition: all 0.2s ease;
 }
 
 .fc-more-link:hover {
     color: #2563EB !important;
-    text-decoration: underline;
+    background-color: #EFF6FF;
+    text-decoration: none;
 }
 
-/* List view styling */
+/* List view styling - Enhanced */
 .fc-list-event:hover td {
-    background-color: #F1F5F9 !important;
+    background: linear-gradient(to right, #F1F5F9, #F8FAFC) !important;
+    cursor: pointer;
 }
 
 .fc-list-event-title {
     text-transform: none !important;
+    font-weight: 600;
+}
+
+.fc-list-day-cushion {
+    background: linear-gradient(to bottom, #F8FAFC, #FFFFFF);
+    font-weight: 700;
+    color: #334155;
+}
+
+/* Grid borders - Enhanced */
+.fc-theme-standard td,
+.fc-theme-standard th {
+    border-color: #E2E8F0 !important;
+}
+
+.fc-theme-standard .fc-scrollgrid {
+    border-color: #E2E8F0 !important;
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+
+/* Popover for more events - Enhanced */
+.fc-more-popover {
+    border-radius: 0.75rem !important;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+    border: 1px solid #E2E8F0 !important;
+}
+
+.fc-more-popover .fc-popover-header {
+    background: linear-gradient(135deg, #3B82F6, #2563EB) !important;
+    color: white !important;
+    font-weight: 700;
+    padding: 0.75rem 1rem;
+}
+
+/* Week view time axis */
+.fc-timegrid-axis {
+    background-color: #F8FAFC;
+    font-weight: 600;
+    color: #64748B;
+}
+
+/* Current time indicator */
+.fc-timegrid-now-indicator-line {
+    border-color: #EF4444 !important;
+    border-width: 2px !important;
+}
+
+.fc-timegrid-now-indicator-arrow {
+    border-color: #EF4444 !important;
 }
 
 /* Modal animations */
@@ -406,20 +581,51 @@ include '../templates/nav_public.php';
     }
 }
 
-/* Responsive adjustments */
+/* Responsive adjustments - Enhanced */
 @media (max-width: 768px) {
     .fc-toolbar {
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 0.75rem;
+        padding: 0.75rem;
     }
     
     .fc-toolbar-title {
-        font-size: 1.25rem !important;
+        font-size: 1.5rem !important;
+        margin-bottom: 0.5rem;
     }
     
     .fc-button {
         font-size: 0.875rem !important;
-        padding: 0.375rem 0.75rem !important;
+        padding: 0.5rem 1rem !important;
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .fc-toolbar-chunk {
+        width: 100%;
+    }
+    
+    .fc-toolbar-chunk:last-child {
+        display: flex;
+        gap: 0.5rem;
+    }
+    
+    .fc-toolbar-chunk:last-child .fc-button {
+        flex: 1;
+    }
+    
+    #calendar {
+        padding: 1rem !important;
+    }
+    
+    .fc-col-header-cell {
+        font-size: 0.6875rem;
+        padding: 0.75rem 0;
+    }
+    
+    .fc-daygrid-day-number {
+        font-size: 0.875rem;
+        padding: 0.5rem;
     }
 }
 </style>
@@ -431,13 +637,13 @@ include '../templates/nav_public.php';
         <div class="relative">
             <div id="modalHeaderImage" class="h-48 bg-gradient-to-br from-blue-500 via-blue-600 to-blue-700 relative overflow-hidden">
                 <img id="modalHeaderImageSrc" class="w-full h-full object-cover opacity-0" alt="Event">
-                <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent pointer-events-none"></div>
             </div>
             <button onclick="closeEventModal()" 
-                    class="absolute top-4 right-4 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white rounded-full w-10 h-10 flex items-center justify-center transition-all hover:scale-110 shadow-lg">
+                    class="absolute top-4 right-4 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white rounded-full w-10 h-10 flex items-center justify-center transition-all hover:scale-110 shadow-lg z-50 cursor-pointer">
                 <i class="fa-solid fa-times text-lg"></i>
             </button>
-            <div class="absolute bottom-0 left-0 right-0 p-6">
+            <div class="absolute bottom-0 left-0 right-0 p-6 pointer-events-none">
                 <div id="modalStatusBadgeHeader" class="mb-2"></div>
                 <h3 id="modalTitle" class="text-3xl font-bold text-white drop-shadow-lg">Event Details</h3>
             </div>
@@ -571,7 +777,7 @@ function getStatusBadge(status) {
     const badges = {
         'upcoming': '<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-xs font-bold uppercase tracking-wide"><i class="fa-solid fa-clock"></i> Upcoming</span>',
         'ongoing': '<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-100 text-green-700 rounded-lg text-xs font-bold uppercase tracking-wide"><i class="fa-solid fa-circle-dot fa-fade"></i> Ongoing</span>',
-        'finished': '<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold uppercase tracking-wide"><i class="fa-solid fa-check-circle"></i> Finished</span>'
+        'completed': '<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold uppercase tracking-wide"><i class="fa-solid fa-check-circle"></i> Completed</span>'
     };
     return badges[status] || '';
 }
@@ -710,8 +916,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const calendarEl = document.getElementById('calendar');
     
     if (calendarEl) {
+        // Determine initial view based on screen size BEFORE rendering
+        const isMobile = window.innerWidth < 768;
+        const initialView = isMobile ? 'listWeek' : 'dayGridMonth';
+        
         const calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth',
+            initialView: initialView,
             headerToolbar: {
                 left: 'prev,next today',
                 center: 'title',
@@ -754,22 +964,21 @@ document.addEventListener('DOMContentLoaded', function() {
                     this.style.zIndex = '1';
                 });
             },
-            // Responsive behavior
+            // Responsive behavior - only change view on actual resize, not initial load
             windowResize: function(view) {
-                if (window.innerWidth < 768) {
+                const currentWidth = window.innerWidth;
+                const currentView = calendar.view.type;
+                
+                if (currentWidth < 768 && currentView !== 'listWeek') {
                     calendar.changeView('listWeek');
-                } else {
+                } else if (currentWidth >= 768 && currentView === 'listWeek') {
                     calendar.changeView('dayGridMonth');
                 }
             }
         });
         
+        // Render calendar only once with correct initial view
         calendar.render();
-        
-        // Set initial view based on screen size
-        if (window.innerWidth < 768) {
-            calendar.changeView('listWeek');
-        }
     }
 });
 </script>

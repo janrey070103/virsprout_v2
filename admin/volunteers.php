@@ -339,7 +339,6 @@ include '../templates/nav_admin.php';
             <table class="table-auto w-full">
                 <thead>
                     <tr class="bg-gradient-to-r from-primary to-blue-600 text-white">
-                        <th class="text-left p-4 font-semibold">ID</th>
                         <th class="text-left p-4 font-semibold">Type</th>
                         <th class="text-left p-4 font-semibold">Name / Organization</th>
                         <th class="text-left p-4 font-semibold">Email</th>
@@ -352,7 +351,7 @@ include '../templates/nav_admin.php';
                 <tbody class="divide-y divide-slate-200">
                     <?php if (empty($volunteers)): ?>
                         <tr>
-                            <td colspan="8" class="p-12 text-center text-slate-500">
+                            <td colspan="7" class="p-12 text-center text-slate-500">
                                 <i class="fa-solid fa-inbox text-6xl mb-3 text-slate-300"></i>
                                 <p class="text-lg font-semibold">No volunteer applications found</p>
                                 <p class="text-sm mt-1">Applications will appear here when volunteers sign up</p>
@@ -361,9 +360,6 @@ include '../templates/nav_admin.php';
                     <?php else: ?>
                         <?php foreach ($volunteers as $index => $volunteer): ?>
                             <tr class="<?= $index % 2 === 0 ? 'bg-white' : 'bg-slate-50' ?> hover:bg-blue-50 transition" data-volunteer-card>
-                                <td class="p-4 text-sm font-semibold text-slate-600">
-                                    #<?= $volunteer['id'] ?>
-                                </td>
                                 <td class="p-4">
                                     <?php if ($volunteer['volunteer_type'] === 'individual'): ?>
                                         <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
@@ -377,9 +373,9 @@ include '../templates/nav_admin.php';
                                 </td>
                                 <td class="p-4">
                                     <div class="font-semibold text-slate-800">
-                                        <?= htmlspecialchars($volunteer['full_name'] ?? $volunteer['user_name'] ?? 'N/A') ?>
+                                        <?= htmlspecialchars($volunteer['user_name'] ?? 'N/A') ?>
                                     </div>
-                                    <?php if ($volunteer['organization_name']): ?>
+                                    <?php if ($volunteer['volunteer_type'] === 'organization' && $volunteer['organization_name']): ?>
                                         <div class="text-sm text-slate-500">
                                             <i class="fa-solid fa-building"></i> <?= htmlspecialchars($volunteer['organization_name']) ?>
                                         </div>
@@ -541,21 +537,29 @@ function openDetailsModal(volunteer) {
     content.innerHTML = `
         <div class="grid grid-cols-2 gap-4">
             <div>
-                <label class="text-sm font-semibold text-slate-600">Volunteer ID</label>
-                <p class="text-slate-800">#${volunteer.id}</p>
-            </div>
-            <div>
                 <label class="text-sm font-semibold text-slate-600">Type</label>
                 <p class="text-slate-800">${volunteer.volunteer_type === 'individual' ? '👤 Individual' : '🏢 Organization'}</p>
             </div>
             <div>
                 <label class="text-sm font-semibold text-slate-600">Full Name</label>
-                <p class="text-slate-800">${volunteer.full_name || volunteer.user_name || 'N/A'}</p>
+                <p class="text-slate-800">${volunteer.user_name || 'N/A'}</p>
             </div>
             ${volunteer.organization_name ? `
             <div>
                 <label class="text-sm font-semibold text-slate-600">Organization</label>
                 <p class="text-slate-800">${volunteer.organization_name}</p>
+            </div>
+            ` : ''}
+            ${volunteer.volunteer_type === 'individual' && volunteer.individual_age ? `
+            <div>
+                <label class="text-sm font-semibold text-slate-600">Age</label>
+                <p class="text-slate-800">${volunteer.individual_age} years old</p>
+            </div>
+            ` : ''}
+            ${volunteer.volunteer_type === 'individual' && volunteer.classification ? `
+            <div>
+                <label class="text-sm font-semibold text-slate-600">Classification/Profession</label>
+                <p class="text-slate-800"><span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm font-medium">${volunteer.classification}</span></p>
             </div>
             ` : ''}
             <div>

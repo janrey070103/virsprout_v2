@@ -96,6 +96,10 @@ $organization_name = isset($_POST['organization_name']) ? trim($_POST['organizat
 $num_members = isset($_POST['num_members']) ? intval($_POST['num_members']) : null;
 $organization_type = isset($_POST['organization_type']) ? trim($_POST['organization_type']) : null;
 
+// Individual volunteer fields (age and classification)
+$individual_age = isset($_POST['individual_age']) ? intval($_POST['individual_age']) : null;
+$classification = isset($_POST['classification']) ? trim($_POST['classification']) : null;
+
 // Validate event ID
 if ($event_id <= 0) {
     echo json_encode([
@@ -105,11 +109,39 @@ if ($event_id <= 0) {
     exit();
 }
 
+// Validate individual volunteer fields
+if ($volunteer_type === 'individual') {
+    if (empty($individual_age) || $individual_age < 1 || $individual_age > 120) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Please enter a valid age (1-120).'
+        ]);
+        exit();
+    }
+    
+    if (empty($classification)) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Please enter your profession/classification.'
+        ]);
+        exit();
+    }
+    
+    // Clear organization fields for individual
+    $organization_name = null;
+    $num_members = null;
+    $organization_type = null;
+} else {
+    // Clear individual fields for organization
+    $individual_age = null;
+    $classification = null;
+}
+
 try {
     $pdo->beginTransaction();
     
     // Check if event exists and is active
-    $stmt = $pdo->prepare("SELECT id, title, status FROM events WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT id, title, status, capacity FROM events WHERE id = ?");
     $stmt->execute([$event_id]);
     $event = $stmt->fetch();
     
@@ -144,10 +176,41 @@ try {
         }
     }
     
+    // Check event capacity (if capacity is set)
+    if ($event['capacity'] > 0) {
+        // Calculate current approved volunteer count
+        $stmt = $pdo->prepare(
+            "SELECT SUM(
+                CASE 
+                    WHEN volunteer_type = 'organization' THEN COALESCE(num_members, 1)
+                    ELSE 1
+                END
+            ) as approved_count 
+            FROM volunteers 
+            WHERE event_id = ? AND status = 'approved'"
+        );
+        $stmt->execute([$event_id]);
+        $result = $stmt->fetch();
+        $approved_count = intval($result['approved_count'] ?? 0);
+        $remaining_slots = $event['capacity'] - $approved_count;
+        
+        // Determine slots needed for this registration
+        $slots_needed = ($volunteer_type === 'organization') ? $num_members : 1;
+        
+        // Check if enough slots are available
+        if ($remaining_slots <= 0) {
+            throw new Exception('This event is already full. No slots remaining.');
+        }
+        
+        if ($slots_needed > $remaining_slots) {
+            throw new Exception("Only {$remaining_slots} slot(s) remaining. You requested {$slots_needed} slot(s). Please reduce the number of members.");
+        }
+    }
+    
     // Insert volunteer record
     $stmt = $pdo->prepare(
-        "INSERT INTO volunteers (user_id, event_id, volunteer_type, organization_name, num_members, organization_type, status, created_at) 
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', NOW())"
+        "INSERT INTO volunteers (user_id, event_id, volunteer_type, organization_name, num_members, organization_type, individual_age, classification, status, created_at) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())"
     );
     $stmt->execute([
         $user_id, 
@@ -155,7 +218,9 @@ try {
         $volunteer_type, 
         $organization_name, 
         $num_members, 
-        $organization_type
+        $organization_type,
+        $individual_age,
+        $classification
     ]);
     
     // Get the volunteer ID immediately

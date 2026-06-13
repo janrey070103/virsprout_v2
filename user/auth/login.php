@@ -19,7 +19,8 @@ if (isset($_SESSION['admin_id'])) {
 }
 
 $error = '';
-$success = '';
+$success = $_SESSION['login_success'] ?? '';
+unset($_SESSION['login_success']);
 
 // Check for invalid session
 if (isset($_GET['session_invalid'])) {
@@ -45,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         try {
             // Query users table (admins are in separate admin_users table)
             $stmt = $pdo->prepare(
-                "SELECT id, name, email, password, email_verified, archived 
+                "SELECT id, name, first_name, last_name, email, password, email_verified, archived 
                  FROM users WHERE email = ?"
             );
             $stmt->execute([$email]);
@@ -77,6 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $_SESSION['verify_user_id'] = $user['id'];
                 $_SESSION['verify_email'] = $user['email'];
                 $_SESSION['verify_name'] = $user['name'];
+                $_SESSION['verify_first_name'] = $user['first_name'] ?? '';
+                $_SESSION['verify_last_name'] = $user['last_name'] ?? '';
                 
                 $error = 'Please verify your email first. We\'ve sent you a new verification code.';
                 
@@ -87,6 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $_SESSION['user_id'] = $user['id'];
                 $_SESSION['user_email'] = $user['email'];
                 $_SESSION['user_name'] = $user['name'];
+                $_SESSION['user_first_name'] = $user['first_name'] ?? '';
+                $_SESSION['user_last_name'] = $user['last_name'] ?? '';
                 
                 // Set remember me cookie (30 days)
                 if ($remember) {
@@ -169,11 +174,19 @@ include '../../templates/header.php';
                     <label class="block text-slate-700 font-medium mb-2">
                         <i class="fa-solid fa-lock text-primary"></i> Password
                     </label>
-                    <input type="password" 
-                           name="password" 
-                           placeholder="Enter your password" 
-                           required
-                           class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                    <div class="relative">
+                        <input type="password" 
+                               name="password" 
+                               id="login_password"
+                               placeholder="Enter your password" 
+                               required
+                               class="w-full px-4 py-3 pr-12 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <button type="button" 
+                                onclick="togglePasswordVisibility('login_password', 'togglePasswordIcon')"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition">
+                            <i class="fa-solid fa-eye" id="togglePasswordIcon"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="flex items-center justify-between">
@@ -183,7 +196,7 @@ include '../../templates/header.php';
                                class="w-4 h-4 text-primary border-slate-300 rounded focus:ring-primary">
                         <span class="ml-2 text-sm text-slate-600">Remember me</span>
                     </label>
-                    <a href="#" class="text-sm text-primary hover:underline">Forgot password?</a>
+                    <a href="forgot_password.php" class="text-sm text-primary hover:underline">Forgot password?</a>
                 </div>
 
                 <button type="submit" 
@@ -212,6 +225,10 @@ include '../../templates/header.php';
 
                 <div class="mt-4">
                     <?php
+                    // Check if accessing via IP address (Google OAuth doesn't support IPs)
+                    $is_ip_access = preg_match('/^\d+\.\d+\.\d+\.\d+$/', $_SERVER['HTTP_HOST']);
+                    
+                    if (!$is_ip_access):
                     // Generate Google OAuth URL
                     $google_auth_params = [
                         'client_id' => GOOGLE_CLIENT_ID,
@@ -237,6 +254,18 @@ include '../../templates/header.php';
                         <i class="fa-solid fa-shield-halved text-success"></i> 
                         Secure authentication with your Google account
                     </p>
+                    <?php else: ?>
+                    <!-- Show info message when accessed via IP -->
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div class="flex items-start gap-2 text-sm text-blue-800">
+                            <i class="fa-solid fa-info-circle mt-0.5"></i>
+                            <div>
+                                <p class="font-semibold mb-1">Google Login Unavailable</p>
+                                <p class="text-xs">Google OAuth requires a domain name. Please use email/password login or access via <strong>localhost</strong> for Google login.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -256,5 +285,23 @@ include '../../templates/header.php';
         </div>
     </div>
 </div>
+
+<script>
+// Toggle password visibility
+function togglePasswordVisibility(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
+</script>
 
 <?php include '../../templates/footer.php'; ?>

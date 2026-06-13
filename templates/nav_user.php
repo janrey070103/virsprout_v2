@@ -20,6 +20,9 @@
             <a href="<?php echo SITE_URL; ?>/user/recent_activities.php" class="text-slate-700 hover:text-primary transition">
                 <i class="fa-solid fa-clock-rotate-left"></i> Activities
             </a>
+            <a href="<?php echo SITE_URL; ?>/user/my_impact.php" class="text-slate-700 hover:text-primary transition">
+                <i class="fa-solid fa-heart"></i> My Impact
+            </a>
             <a href="<?php echo SITE_URL; ?>/user/updates.php" class="text-slate-700 hover:text-primary transition">
                 <i class="fa-solid fa-newspaper"></i> Updates
             </a>
@@ -68,6 +71,7 @@
             <a href="<?php echo SITE_URL; ?>/user/volunteer.php" class="text-slate-700 hover:text-primary py-2">Volunteer</a>
             <a href="<?php echo SITE_URL; ?>/user/chat.php" class="text-slate-700 hover:text-primary py-2">Chat</a>
             <a href="<?php echo SITE_URL; ?>/user/recent_activities.php" class="text-slate-700 hover:text-primary py-2">Activities</a>
+            <a href="<?php echo SITE_URL; ?>/user/my_impact.php" class="text-slate-700 hover:text-primary py-2">My Impact</a>
             <a href="<?php echo SITE_URL; ?>/user/updates.php" class="text-slate-700 hover:text-primary py-2">Updates</a>
             <a href="<?php echo SITE_URL; ?>/user/profile.php" class="text-slate-700 hover:text-primary py-2">Profile</a>
             <a href="<?php echo SITE_URL; ?>/user/auth/logout.php" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 text-center">Logout</a>

@@ -22,8 +22,8 @@ try {
         $eventColor = '#3B82F6'; // Default blue for upcoming
         if ($event['status'] === 'ongoing') {
             $eventColor = '#10B981'; // Green for ongoing
-        } elseif ($event['status'] === 'finished') {
-            $eventColor = '#64748B'; // Gray for finished
+        } elseif ($event['status'] === 'completed') {
+            $eventColor = '#64748B'; // Gray for completed
         }
         
         // Collect all available images

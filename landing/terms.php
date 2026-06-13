@@ -6,7 +6,7 @@ require_once '../includes/db.php';
 include '../templates/header.php';
 
 // Smart navigation: Show user nav if logged in, public nav if not
-if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) {
     include '../templates/nav_user.php';
 } else {
     include '../templates/nav_public.php';
@@ -224,7 +224,7 @@ if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
         <div class="text-center mt-8">
             <?php
             // Smart redirect: User home if logged in, landing page if not
-            $home_url = isset($_SESSION['user_id']) && $_SESSION['role'] === 'user' 
+            $home_url = (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id']))
                 ? SITE_URL . '/user/home.php' 
                 : SITE_URL . '/landing/index.php';
             ?>
@@ -238,7 +238,7 @@ if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
 
 <?php 
 // Smart footer: Show user footer if logged in, public footer if not
-if (isset($_SESSION['user_id']) && $_SESSION['role'] === 'user') {
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) {
     include '../templates/footer_user.php';
 } else {
     include '../templates/footer.php';
