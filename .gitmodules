@@ -1,0 +1,131 @@
+[submodule "vendor/brick/math"]
+	path = vendor/brick/math
+	url = https://github.com/brick/math.git
+
+[submodule "vendor/guzzlehttp/guzzle"]
+	path = vendor/guzzlehttp/guzzle
+	url = https://github.com/guzzle/guzzle.git
+
+[submodule "vendor/guzzlehttp/promises"]
+	path = vendor/guzzlehttp/promises
+	url = https://github.com/guzzle/promises.git
+
+[submodule "vendor/guzzlehttp/psr7"]
+	path = vendor/guzzlehttp/psr7
+	url = https://github.com/guzzle/psr7.git
+
+[submodule "vendor/minishlink/web-push"]
+	path = vendor/minishlink/web-push
+	url = https://github.com/web-push-libs/web-push-php.git
+
+[submodule "vendor/paragonie/constant_time_encoding"]
+	path = vendor/paragonie/constant_time_encoding
+	url = https://github.com/paragonie/constant_time_encoding.git
+
+[submodule "vendor/paragonie/sodium_compat"]
+	path = vendor/paragonie/sodium_compat
+	url = https://github.com/paragonie/sodium_compat.git
+
+[submodule "vendor/psr/cache"]
+	path = vendor/psr/cache
+	url = https://github.com/php-fig/cache.git
+
+[submodule "vendor/psr/clock"]
+	path = vendor/psr/clock
+	url = https://github.com/php-fig/clock.git
+
+[submodule "vendor/psr/container"]
+	path = vendor/psr/container
+	url = https://github.com/php-fig/container.git
+
+[submodule "vendor/psr/http-client"]
+	path = vendor/psr/http-client
+	url = https://github.com/php-fig/http-client.git
+
+[submodule "vendor/psr/http-factory"]
+	path = vendor/psr/http-factory
+	url = https://github.com/php-fig/http-factory.git
+
+[submodule "vendor/psr/http-message"]
+	path = vendor/psr/http-message
+	url = https://github.com/php-fig/http-message.git
+
+[submodule "vendor/psr/log"]
+	path = vendor/psr/log
+	url = https://github.com/php-fig/log.git
+
+[submodule "vendor/ralouphie/getallheaders"]
+	path = vendor/ralouphie/getallheaders
+	url = https://github.com/ralouphie/getallheaders.git
+
+[submodule "vendor/spomky-labs/base64url"]
+	path = vendor/spomky-labs/base64url
+	url = https://github.com/Spomky-Labs/base64url.git
+
+[submodule "vendor/spomky-labs/pki-framework"]
+	path = vendor/spomky-labs/pki-framework
+	url = https://github.com/Spomky-Labs/pki-framework.git
+
+[submodule "vendor/symfony/console"]
+	path = vendor/symfony/console
+	url = https://github.com/symfony/console.git
+
+[submodule "vendor/symfony/deprecation-contracts"]
+	path = vendor/symfony/deprecation-contracts
+	url = https://github.com/symfony/deprecation-contracts.git
+
+[submodule "vendor/symfony/http-client"]
+	path = vendor/symfony/http-client
+	url = https://github.com/symfony/http-client.git
+
+[submodule "vendor/symfony/http-client-contracts"]
+	path = vendor/symfony/http-client-contracts
+	url = https://github.com/symfony/http-client-contracts.git
+
+[submodule "vendor/symfony/polyfill-ctype"]
+	path = vendor/symfony/polyfill-ctype
+	url = https://github.com/symfony/polyfill-ctype.git
+
+[submodule "vendor/symfony/polyfill-intl-grapheme"]
+	path = vendor/symfony/polyfill-intl-grapheme
+	url = https://github.com/symfony/polyfill-intl-grapheme.git
+
+[submodule "vendor/symfony/polyfill-intl-normalizer"]
+	path = vendor/symfony/polyfill-intl-normalizer
+	url = https://github.com/symfony/polyfill-intl-normalizer.git
+
+[submodule "vendor/symfony/polyfill-mbstring"]
+	path = vendor/symfony/polyfill-mbstring
+	url = https://github.com/symfony/polyfill-mbstring.git
+
+[submodule "vendor/symfony/polyfill-php83"]
+	path = vendor/symfony/polyfill-php83
+	url = https://github.com/symfony/polyfill-php83.git
+
+[submodule "vendor/symfony/service-contracts"]
+	path = vendor/symfony/service-contracts
+	url = https://github.com/symfony/service-contracts.git
+
+[submodule "vendor/symfony/string"]
+	path = vendor/symfony/string
+	url = https://github.com/symfony/string.git
+
+[submodule "vendor/web-token/jwt-key-mgmt"]
+	path = vendor/web-token/jwt-key-mgmt
+	url = https://github.com/web-token/jwt-key-mgmt.git
+
+[submodule "vendor/web-token/jwt-library"]
+	path = vendor/web-token/jwt-library
+	url = https://github.com/web-token/jwt-library.git
+
+[submodule "vendor/web-token/jwt-signature"]
+	path = vendor/web-token/jwt-signature
+	url = https://github.com/web-token/jwt-signature.git
+
+[submodule "vendor/web-token/jwt-signature-algorithm-ecdsa"]
+	path = vendor/web-token/jwt-signature-algorithm-ecdsa
+	url = https://github.com/web-token/jwt-signature-algorithm-ecdsa.git
+
+[submodule "vendor/web-token/jwt-util-ecc"]
+	path = vendor/web-token/jwt-util-ecc
+	url = https://github.com/web-token/jwt-util-ecc.git
